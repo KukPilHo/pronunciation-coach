@@ -1,0 +1,907 @@
+{
+  "version": 1,
+  "provider": "kokoro",
+  "voice": "af_heart",
+  "items": [
+    {
+      "order": 1,
+      "text": "A hare was very proud of how fast he could run.",
+      "file": "01.wav",
+      "durationSec": 3.325,
+      "reference": {
+        "speechRate": 4.651162790697675,
+        "durationSec": 3.325,
+        "words": [
+          {
+            "duration": 0.039062499999999986,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.34
+          },
+          {
+            "duration": 0.12499999999999997,
+            "observedStress": null,
+            "start": 0.42,
+            "end": 0.52
+          },
+          {
+            "duration": 0.07812500000000001,
+            "observedStress": null,
+            "start": 0.74,
+            "end": 0.86
+          },
+          {
+            "duration": 0.10156249999999994,
+            "observedStress": 0,
+            "start": 0.94,
+            "end": 1.12
+          },
+          {
+            "duration": 0.16406250000000003,
+            "observedStress": null,
+            "start": 1.2,
+            "end": 1.58
+          },
+          {
+            "duration": 0.03906249999999994,
+            "observedStress": null,
+            "start": 1.62,
+            "end": 1.7
+          },
+          {
+            "duration": 0.10156249999999999,
+            "observedStress": null,
+            "start": 1.72,
+            "end": 1.8
+          },
+          {
+            "duration": 0.13281249999999992,
+            "observedStress": null,
+            "start": 1.98,
+            "end": 2.3
+          },
+          {
+            "duration": 0.03125000000000002,
+            "observedStress": null,
+            "start": 2.32,
+            "end": 2.36
+          },
+          {
+            "duration": 0.06250000000000004,
+            "observedStress": null,
+            "start": 2.4,
+            "end": 2.52
+          },
+          {
+            "duration": 0.12500000000000008,
+            "observedStress": null,
+            "start": 2.56,
+            "end": 2.8
+          }
+        ]
+      }
+    },
+    {
+      "order": 2,
+      "text": "He laughed at the tortoise for being so slow.",
+      "file": "02.wav",
+      "durationSec": 2.825,
+      "reference": {
+        "speechRate": 5.789473684210526,
+        "durationSec": 2.825,
+        "words": [
+          {
+            "duration": 0.07446808510638298,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.38
+          },
+          {
+            "duration": 0.15957446808510636,
+            "observedStress": null,
+            "start": 0.46,
+            "end": 0.74
+          },
+          {
+            "duration": 0.04255319148936168,
+            "observedStress": null,
+            "start": 0.76,
+            "end": 0.84
+          },
+          {
+            "duration": 0.042553191489361736,
+            "observedStress": null,
+            "start": 0.84,
+            "end": 0.88
+          },
+          {
+            "duration": 0.23404255319148937,
+            "observedStress": 0,
+            "start": 0.92,
+            "end": 1.3
+          },
+          {
+            "duration": 0.06382978723404249,
+            "observedStress": null,
+            "start": 1.36,
+            "end": 1.42
+          },
+          {
+            "duration": 0.11702127659574466,
+            "observedStress": 0,
+            "start": 1.48,
+            "end": 1.66
+          },
+          {
+            "duration": 0.11702127659574466,
+            "observedStress": null,
+            "start": 1.7,
+            "end": 1.8
+          },
+          {
+            "duration": 0.1489361702127661,
+            "observedStress": null,
+            "start": 1.92,
+            "end": 2.12
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "text": "\"Let us have a race,\" said the tortoise with a quiet smile.",
+      "file": "03.wav",
+      "durationSec": 3.725,
+      "reference": {
+        "speechRate": 4.421768707482993,
+        "durationSec": 3.725,
+        "words": [
+          {
+            "duration": 0.05479452054794521,
+            "observedStress": null,
+            "start": 0.36,
+            "end": 0.5
+          },
+          {
+            "duration": 0.04794520547945205,
+            "observedStress": null,
+            "start": 0.52,
+            "end": 0.62
+          },
+          {
+            "duration": 0.05479452054794521,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.82
+          },
+          {
+            "duration": 0.027397260273972584,
+            "observedStress": null,
+            "start": 0.82,
+            "end": 0.84
+          },
+          {
+            "duration": 0.2465753424657534,
+            "observedStress": null,
+            "start": 0.9,
+            "end": 1.24
+          },
+          {
+            "duration": 0.05479452054794517,
+            "observedStress": null,
+            "start": 1.62,
+            "end": 1.76
+          },
+          {
+            "duration": 0.03424657534246578,
+            "observedStress": null,
+            "start": 1.78,
+            "end": 1.82
+          },
+          {
+            "duration": 0.13698630136986303,
+            "observedStress": 0,
+            "start": 1.88,
+            "end": 2.24
+          },
+          {
+            "duration": 0.03424657534246563,
+            "observedStress": null,
+            "start": 2.28,
+            "end": 2.38
+          },
+          {
+            "duration": 0.027397260273972622,
+            "observedStress": null,
+            "start": 2.38,
+            "end": 2.4
+          },
+          {
+            "duration": 0.11643835616438365,
+            "observedStress": null,
+            "start": 2.46,
+            "end": 2.8
+          },
+          {
+            "duration": 0.16438356164383558,
+            "observedStress": null,
+            "start": 2.8,
+            "end": 3.2
+          }
+        ]
+      }
+    },
+    {
+      "order": 4,
+      "text": "The hare thought this was a very funny idea.",
+      "file": "04.wav",
+      "durationSec": 2.9,
+      "reference": {
+        "speechRate": 6,
+        "durationSec": 2.9,
+        "words": [
+          {
+            "duration": 0.05050505050505052,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.36
+          },
+          {
+            "duration": 0.1313131313131313,
+            "observedStress": null,
+            "start": 0.4,
+            "end": 0.48
+          },
+          {
+            "duration": 0.1212121212121212,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.88
+          },
+          {
+            "duration": 0.09090909090909093,
+            "observedStress": null,
+            "start": 0.9,
+            "end": 1.04
+          },
+          {
+            "duration": 0.06060606060606054,
+            "observedStress": null,
+            "start": 1.08,
+            "end": 1.18
+          },
+          {
+            "duration": 0.060606060606060656,
+            "observedStress": null,
+            "start": 1.2,
+            "end": 1.22
+          },
+          {
+            "duration": 0.17171717171717174,
+            "observedStress": 0,
+            "start": 1.32,
+            "end": 1.52
+          },
+          {
+            "duration": 0.16161616161616152,
+            "observedStress": 1,
+            "start": 1.66,
+            "end": 1.88
+          },
+          {
+            "duration": 0.15151515151515163,
+            "observedStress": 0,
+            "start": 1.98,
+            "end": 2.2
+          }
+        ]
+      }
+    },
+    {
+      "order": 5,
+      "text": "The race began, and the hare ran far ahead through the valley.",
+      "file": "05.wav",
+      "durationSec": 3.775,
+      "reference": {
+        "speechRate": 4.966887417218543,
+        "durationSec": 3.775,
+        "words": [
+          {
+            "duration": 0.03333333333333332,
+            "observedStress": null,
+            "start": 0.28,
+            "end": 0.34
+          },
+          {
+            "duration": 0.09333333333333332,
+            "observedStress": null,
+            "start": 0.38,
+            "end": 0.58
+          },
+          {
+            "duration": 0.25333333333333324,
+            "observedStress": 1,
+            "start": 0.66,
+            "end": 1.06
+          },
+          {
+            "duration": 0.026666666666666686,
+            "observedStress": null,
+            "start": 1.42,
+            "end": 1.5
+          },
+          {
+            "duration": 0.03333333333333336,
+            "observedStress": null,
+            "start": 1.5,
+            "end": 1.54
+          },
+          {
+            "duration": 0.1,
+            "observedStress": null,
+            "start": 1.6,
+            "end": 1.7
+          },
+          {
+            "duration": 0.10666666666666667,
+            "observedStress": null,
+            "start": 1.9,
+            "end": 2.12
+          },
+          {
+            "duration": 0.059999999999999894,
+            "observedStress": null,
+            "start": 2.22,
+            "end": 2.3
+          },
+          {
+            "duration": 0.09333333333333341,
+            "observedStress": 1,
+            "start": 2.4,
+            "end": 2.64
+          },
+          {
+            "duration": 0.053333333333333226,
+            "observedStress": null,
+            "start": 2.68,
+            "end": 2.76
+          },
+          {
+            "duration": 0.03333333333333336,
+            "observedStress": null,
+            "start": 2.84,
+            "end": 2.88
+          },
+          {
+            "duration": 0.11333333333333341,
+            "observedStress": 0,
+            "start": 2.94,
+            "end": 3.2
+          }
+        ]
+      }
+    },
+    {
+      "order": 6,
+      "text": "Feeling sure that he would win, he lay down under a tree to rest.",
+      "file": "06.wav",
+      "durationSec": 4.2,
+      "reference": {
+        "speechRate": 5.095541401273885,
+        "durationSec": 4.2,
+        "words": [
+          {
+            "duration": 0.11538461538461539,
+            "observedStress": 0,
+            "start": 0.34,
+            "end": 0.64
+          },
+          {
+            "duration": 0.09615384615384613,
+            "observedStress": null,
+            "start": 0.7,
+            "end": 0.84
+          },
+          {
+            "duration": 0.03846153846153849,
+            "observedStress": null,
+            "start": 1,
+            "end": 1.1
+          },
+          {
+            "duration": 0.03846153846153842,
+            "observedStress": null,
+            "start": 1.12,
+            "end": 1.18
+          },
+          {
+            "duration": 0.05128205128205133,
+            "observedStress": null,
+            "start": 1.24,
+            "end": 1.34
+          },
+          {
+            "duration": 0.0833333333333333,
+            "observedStress": null,
+            "start": 1.4,
+            "end": 1.64
+          },
+          {
+            "duration": 0.04487179487179491,
+            "observedStress": null,
+            "start": 2.02,
+            "end": 2.08
+          },
+          {
+            "duration": 0.07051282051282043,
+            "observedStress": null,
+            "start": 2.16,
+            "end": 2.22
+          },
+          {
+            "duration": 0.10897435897435907,
+            "observedStress": null,
+            "start": 2.38,
+            "end": 2.66
+          },
+          {
+            "duration": 0.0576923076923076,
+            "observedStress": 0,
+            "start": 2.72,
+            "end": 2.86
+          },
+          {
+            "duration": 0.032051282051282076,
+            "observedStress": null,
+            "start": 2.9,
+            "end": 2.94
+          },
+          {
+            "duration": 0.07051282051282057,
+            "observedStress": null,
+            "start": 3,
+            "end": 3.12
+          },
+          {
+            "duration": 0.04487179487179477,
+            "observedStress": null,
+            "start": 3.22,
+            "end": 3.28
+          },
+          {
+            "duration": 0.14743589743589755,
+            "observedStress": null,
+            "start": 3.36,
+            "end": 3.74
+          }
+        ]
+      }
+    },
+    {
+      "order": 7,
+      "text": "Soon he fell fast asleep in the warm afternoon sun.",
+      "file": "07.wav",
+      "durationSec": 3.9,
+      "reference": {
+        "speechRate": 4.140127388535031,
+        "durationSec": 3.9,
+        "words": [
+          {
+            "duration": 0.10256410256410257,
+            "observedStress": null,
+            "start": 0.34,
+            "end": 0.62
+          },
+          {
+            "duration": 0.04487179487179488,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.72
+          },
+          {
+            "duration": 0.08333333333333334,
+            "observedStress": null,
+            "start": 0.8,
+            "end": 0.96
+          },
+          {
+            "duration": 0.09615384615384617,
+            "observedStress": null,
+            "start": 1.06,
+            "end": 1.34
+          },
+          {
+            "duration": 0.21794871794871795,
+            "observedStress": 1,
+            "start": 1.36,
+            "end": 1.78
+          },
+          {
+            "duration": 0.03205128205128208,
+            "observedStress": null,
+            "start": 2.04,
+            "end": 2.14
+          },
+          {
+            "duration": 0.044871794871794914,
+            "observedStress": null,
+            "start": 2.14,
+            "end": 2.18
+          },
+          {
+            "duration": 0.10256410256410252,
+            "observedStress": null,
+            "start": 2.28,
+            "end": 2.54
+          },
+          {
+            "duration": 0.16025641025641027,
+            "observedStress": 2,
+            "start": 2.6,
+            "end": 3.04
+          },
+          {
+            "duration": 0.11538461538461536,
+            "observedStress": null,
+            "start": 3.1,
+            "end": 3.38
+          }
+        ]
+      }
+    },
+    {
+      "order": 8,
+      "text": "The tortoise walked on, one careful step after another.",
+      "file": "08.wav",
+      "durationSec": 3.85,
+      "reference": {
+        "speechRate": 4.605263157894737,
+        "durationSec": 3.85,
+        "words": [
+          {
+            "duration": 0.03311258278145694,
+            "observedStress": null,
+            "start": 0.28,
+            "end": 0.34
+          },
+          {
+            "duration": 0.1390728476821192,
+            "observedStress": 0,
+            "start": 0.38,
+            "end": 0.74
+          },
+          {
+            "duration": 0.09271523178807946,
+            "observedStress": null,
+            "start": 0.8,
+            "end": 1.04
+          },
+          {
+            "duration": 0.1920529801324503,
+            "observedStress": null,
+            "start": 1.08,
+            "end": 1.28
+          },
+          {
+            "duration": 0.07947019867549668,
+            "observedStress": null,
+            "start": 1.66,
+            "end": 1.84
+          },
+          {
+            "duration": 0.13245033112582782,
+            "observedStress": 0,
+            "start": 1.9,
+            "end": 2.22
+          },
+          {
+            "duration": 0.11920529801324498,
+            "observedStress": null,
+            "start": 2.3,
+            "end": 2.58
+          },
+          {
+            "duration": 0.09271523178807939,
+            "observedStress": 0,
+            "start": 2.66,
+            "end": 2.88
+          },
+          {
+            "duration": 0.11920529801324511,
+            "observedStress": 0,
+            "start": 2.94,
+            "end": 3.22
+          }
+        ]
+      }
+    },
+    {
+      "order": 9,
+      "text": "He never stopped, and he never looked back.",
+      "file": "09.wav",
+      "durationSec": 2.925,
+      "reference": {
+        "speechRate": 4.424778761061947,
+        "durationSec": 2.925,
+        "words": [
+          {
+            "duration": 0.07142857142857144,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.38
+          },
+          {
+            "duration": 0.11607142857142853,
+            "observedStress": 0,
+            "start": 0.46,
+            "end": 0.64
+          },
+          {
+            "duration": 0.31249999999999994,
+            "observedStress": null,
+            "start": 0.72,
+            "end": 1.18
+          },
+          {
+            "duration": 0.03571428571428574,
+            "observedStress": null,
+            "start": 1.42,
+            "end": 1.5
+          },
+          {
+            "duration": 0.06250000000000006,
+            "observedStress": null,
+            "start": 1.5,
+            "end": 1.56
+          },
+          {
+            "duration": 0.11607142857142856,
+            "observedStress": 1,
+            "start": 1.64,
+            "end": 1.82
+          },
+          {
+            "duration": 0.10714285714285712,
+            "observedStress": null,
+            "start": 1.9,
+            "end": 2.08
+          },
+          {
+            "duration": 0.17857142857142852,
+            "observedStress": null,
+            "start": 2.14,
+            "end": 2.46
+          }
+        ]
+      }
+    },
+    {
+      "order": 10,
+      "text": "When the hare woke up, the tortoise was already near the finish line.",
+      "file": "10.wav",
+      "durationSec": 4.075,
+      "reference": {
+        "speechRate": 5.059523809523809,
+        "durationSec": 4.075,
+        "words": [
+          {
+            "duration": 0.029940119760479052,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.4
+          },
+          {
+            "duration": 0.03592814371257485,
+            "observedStress": null,
+            "start": 0.4,
+            "end": 0.46
+          },
+          {
+            "duration": 0.08982035928143714,
+            "observedStress": null,
+            "start": 0.52,
+            "end": 0.62
+          },
+          {
+            "duration": 0.0718562874251497,
+            "observedStress": null,
+            "start": 0.82,
+            "end": 1.02
+          },
+          {
+            "duration": 0.1377245508982036,
+            "observedStress": null,
+            "start": 1.06,
+            "end": 1.26
+          },
+          {
+            "duration": 0.035928143712574884,
+            "observedStress": null,
+            "start": 1.52,
+            "end": 1.58
+          },
+          {
+            "duration": 0.1377245508982036,
+            "observedStress": 0,
+            "start": 1.64,
+            "end": 2.04
+          },
+          {
+            "duration": 0.06586826347305381,
+            "observedStress": null,
+            "start": 2.1,
+            "end": 2.22
+          },
+          {
+            "duration": 0.10179640718562884,
+            "observedStress": 2,
+            "start": 2.32,
+            "end": 2.58
+          },
+          {
+            "duration": 0.05988023952095801,
+            "observedStress": null,
+            "start": 2.66,
+            "end": 2.74
+          },
+          {
+            "duration": 0.02994011976047907,
+            "observedStress": null,
+            "start": 2.86,
+            "end": 2.9
+          },
+          {
+            "duration": 0.08982035928143721,
+            "observedStress": 0,
+            "start": 2.96,
+            "end": 3.18
+          },
+          {
+            "duration": 0.11377245508982033,
+            "observedStress": null,
+            "start": 3.26,
+            "end": 3.56
+          }
+        ]
+      }
+    },
+    {
+      "order": 11,
+      "text": "The hare ran as fast as he could, but it was too late.",
+      "file": "11.wav",
+      "durationSec": 3.65,
+      "reference": {
+        "speechRate": 4.452054794520548,
+        "durationSec": 3.65,
+        "words": [
+          {
+            "duration": 0.03448275862068965,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.36
+          },
+          {
+            "duration": 0.11724137931034484,
+            "observedStress": null,
+            "start": 0.42,
+            "end": 0.52
+          },
+          {
+            "duration": 0.09655172413793105,
+            "observedStress": null,
+            "start": 0.76,
+            "end": 1
+          },
+          {
+            "duration": 0.06206896551724136,
+            "observedStress": null,
+            "start": 1.04,
+            "end": 1.14
+          },
+          {
+            "duration": 0.09655172413793105,
+            "observedStress": null,
+            "start": 1.22,
+            "end": 1.48
+          },
+          {
+            "duration": 0.027586206896551748,
+            "observedStress": null,
+            "start": 1.5,
+            "end": 1.58
+          },
+          {
+            "duration": 0.04137931034482755,
+            "observedStress": null,
+            "start": 1.58,
+            "end": 1.62
+          },
+          {
+            "duration": 0.21379310344827582,
+            "observedStress": null,
+            "start": 1.7,
+            "end": 2
+          },
+          {
+            "duration": 0.03448275862068969,
+            "observedStress": null,
+            "start": 2.32,
+            "end": 2.42
+          },
+          {
+            "duration": 0.027586206896551748,
+            "observedStress": null,
+            "start": 2.42,
+            "end": 2.48
+          },
+          {
+            "duration": 0.055172413793103496,
+            "observedStress": null,
+            "start": 2.5,
+            "end": 2.6
+          },
+          {
+            "duration": 0.06896551724137923,
+            "observedStress": null,
+            "start": 2.66,
+            "end": 2.76
+          },
+          {
+            "duration": 0.12413793103448287,
+            "observedStress": null,
+            "start": 2.86,
+            "end": 3.14
+          }
+        ]
+      }
+    },
+    {
+      "order": 12,
+      "text": "Slow and steady wins the race.",
+      "file": "12.wav",
+      "durationSec": 2.325,
+      "reference": {
+        "speechRate": 4.545454545454545,
+        "durationSec": 2.325,
+        "words": [
+          {
+            "duration": 0.2236842105263158,
+            "observedStress": null,
+            "start": 0.34,
+            "end": 0.52
+          },
+          {
+            "duration": 0.06578947368421051,
+            "observedStress": null,
+            "start": 0.68,
+            "end": 0.76
+          },
+          {
+            "duration": 0.23684210526315796,
+            "observedStress": 1,
+            "start": 0.78,
+            "end": 1.04
+          },
+          {
+            "duration": 0.17105263157894737,
+            "observedStress": null,
+            "start": 1.14,
+            "end": 1.36
+          },
+          {
+            "duration": 0.06578947368421044,
+            "observedStress": null,
+            "start": 1.4,
+            "end": 1.46
+          },
+          {
+            "duration": 0.23684210526315796,
+            "observedStress": null,
+            "start": 1.5,
+            "end": 1.78
+          }
+        ]
+      }
+    }
+  ]
+}
