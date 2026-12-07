@@ -79,7 +79,7 @@ export async function assess(
   if (samples.length < 16000 * 0.3) throw new Error('녹음이 너무 짧아요. 문장을 끝까지 읽어 주세요.');
   const settings = await getSettings();
   if (settings.engine === 'azure') {
-    return assessAzure({ audio: samples, referenceText, reference }, settings.azureKey, settings.azureRegion);
+    return assessAzure({ audio: samples, referenceText, reference }, settings.azure_key, settings.azure_region);
   }
   return call<AssessmentResult>({ type: 'assess', audio: samples, text: referenceText, reference });
 }

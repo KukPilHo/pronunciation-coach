@@ -1,14 +1,16 @@
-import { db } from './db';
-import { createAssignment, createText, listSentences } from './repo';
-import type { User } from './types';
+import { db } from './local/db';
+import type { Grade } from './types';
 
-/** Demo accounts shown on the login screen. Remove before real use. */
-export const DEMO_ACCOUNTS = [
-  { role: 'teacher' as const, name: '김선생', loginId: 'teacher', password: 'demo1234' },
-  { role: 'student' as const, name: '이서준', loginId: 'seojun', password: 'demo1234', grade: '초5' },
-  { role: 'student' as const, name: '박하은', loginId: 'haeun', password: 'demo1234', grade: '중2' },
-  { role: 'student' as const, name: '최민재', loginId: 'minjae', password: 'demo1234', grade: '고1' },
+/** Demo sign-ins shown on the login screen. Remove before real use. */
+export const DEMO_ACCOUNTS: { kind: 'staff' | 'student'; name: string; login: string; password: string; grade?: Grade }[] = [
+  { kind: 'staff', name: '김선생', login: 'teacher', password: 'demo1234' },
+  { kind: 'student', name: '이서준', login: 'seojun', password: 'demo1234', grade: '초5' },
+  { kind: 'student', name: '박하은', login: 'haeun', password: 'demo1234', grade: '중2' },
+  { kind: 'student', name: '최민재', login: 'minjae', password: 'demo1234', grade: '고1' },
 ];
+
+/** Fixed demo academy id (the real one comes from 학원관리 academies). */
+export const DEMO_ACADEMY_ID = '00000000-0000-4000-8000-0000000d4c01';
 
 export const SAMPLE_TITLE = 'The Hare and the Tortoise (샘플)';
 const SAMPLE: [string, string][] = [
@@ -28,28 +30,89 @@ const SAMPLE: [string, string][] = [
 
 let seeding: Promise<void> | null = null;
 
-/** First launch only: create demo accounts and one sample text + assignment. */
+/** First launch only: demo academy, one class, accounts, a sample text and assignment. */
 export function ensureSeed(): Promise<void> {
   seeding ??= (async () => {
-    if ((await db.users.count()) > 0) return;
-    const users: User[] = DEMO_ACCOUNTS.map((a) => ({ ...a, id: crypto.randomUUID(), createdAt: Date.now() }));
-    await db.users.bulkAdd(users);
-    const teacher = users[0];
-    const text = await createText(
-      SAMPLE_TITLE,
-      SAMPLE.map((s) => s[0]).join('\n'),
-      teacher.id,
-      SAMPLE.map((s) => s[1]),
-    );
-    const sentences = await listSentences(text.id);
-    await createAssignment({
-      textId: text.id,
-      title: '1회차: The Hare and the Tortoise',
-      fromOrder: 1,
-      toOrder: sentences.length,
-      studentIds: users.filter((u) => u.role === 'student').map((u) => u.id),
-      dueAt: Date.now() + 3 * 24 * 3600 * 1000,
-      createdBy: teacher.id,
+    if ((await db.academies.count()) > 0) return;
+    const t = new Date().toISOString();
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    const academy_id = DEMO_ACADEMY_ID;
+    const teacherId = crypto.randomUUID();
+    const classId = crypto.randomUUID();
+    const textId = crypto.randomUUID();
+    const assignmentId = crypto.randomUUID();
+    const students = DEMO_ACCOUNTS.filter((a) => a.kind === 'student').map((a) => ({ ...a, id: crypto.randomUUID(), user_id: crypto.randomUUID() }));
+
+    await db.transaction('rw', db.tables, async () => {
+      await db.academies.add({ id: academy_id, name: '대치써밋 (데모)', slug: 'daechi-summit-demo', timezone: 'Asia/Seoul', created_at: t });
+      // staff
+      await db.demo_auth_users.add({ id: teacherId, login: 'teacher', password: 'demo1234', kind: 'staff' });
+      await db.profiles.add({ id: teacherId, name: '김선생', phone: null, created_at: t, updated_at: t });
+      await db.academy_memberships.add({ academy_id, user_id: teacherId, role: 'admin', is_owner: true, created_at: t, updated_at: t });
+      // class + students (학원관리 규칙: 학생은 반을 골라야 등록된다)
+      await db.classes.add({ id: classId, academy_id, name: '데모반', class_type: 'regular', is_archived: false, created_at: t, created_by: teacherId });
+      for (const s of students) {
+        await db.students.add({
+          id: s.id,
+          academy_id,
+          name: s.name,
+          grade: s.grade ?? null,
+          school_name: null,
+          status: 'active',
+          registered_on: day(0),
+          memo: '',
+          created_at: t,
+          created_by: teacherId,
+          updated_at: t,
+          version: 1,
+        });
+        await db.class_members.add({ class_id: classId, student_id: s.id, academy_id, joined_at: t });
+        await db.demo_auth_users.add({ id: s.user_id, login: s.login, password: s.password, kind: 'student' });
+        await db.student_accounts.add({ student_id: s.id, academy_id, user_id: s.user_id, login_id: s.login, created_at: t, created_by: teacherId });
+      }
+      // sample text + assignment for the whole class
+      await db.pron_texts.add({
+        id: textId,
+        academy_id,
+        title: SAMPLE_TITLE,
+        is_archived: false,
+        created_at: t,
+        created_by: teacherId,
+        updated_at: t,
+        updated_by: teacherId,
+        version: 1,
+      });
+      await db.pron_sentences.bulkAdd(
+        SAMPLE.map(([text, translation], i) => ({
+          id: crypto.randomUUID(),
+          academy_id,
+          text_id: textId,
+          ord: i + 1,
+          text,
+          translation,
+          audio_id: null,
+          reference: null,
+          updated_at: t,
+          updated_by: teacherId,
+          version: 1,
+        })),
+      );
+      await db.pron_assignments.add({
+        id: assignmentId,
+        academy_id,
+        text_id: textId,
+        class_id: classId,
+        title: '1회차: The Hare and the Tortoise',
+        from_ord: 1,
+        to_ord: SAMPLE.length,
+        due_on: day(3),
+        created_at: t,
+        created_by: teacherId,
+        updated_at: t,
+        version: 1,
+      });
+      await db.pron_assignment_students.bulkAdd(students.map((s) => ({ assignment_id: assignmentId, student_id: s.id, academy_id })));
     });
   })();
   return seeding;

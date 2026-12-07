@@ -37,14 +37,21 @@ export function wordCount(text: string): number {
   return (text.match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g) ?? []).length;
 }
 
-export function formatDate(ts: number | null): string {
-  if (!ts) return '기한 없음';
-  const d = new Date(ts);
+/** Due date: YYYY-MM-DD (DB date) or a timestamp. */
+export function formatDate(value: string | number | null): string {
+  if (!value) return '기한 없음';
+  const d = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
 }
 
-export function formatDateTime(ts: number): string {
+export function formatDateTime(ts: string | number): string {
   const d = new Date(ts);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** True when a YYYY-MM-DD due date (end of that day, Korea time) has passed. */
+export function isPastDue(due_on: string | null): boolean {
+  if (!due_on) return false;
+  return new Date(`${due_on}T23:59:59+09:00`).getTime() < Date.now();
 }

@@ -1,14 +1,12 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, ChevronRight, FileUp, Plus, Volume2 } from 'lucide-react';
-import { useAuth } from '../../auth';
 import { Badge, Button, Card, EmptyState, Field, inputClass } from '../../components/ui';
 import { createText, listSentences, listTexts } from '../../data/repo';
 import { navigate } from '../../lib/router';
 import { formatDateTime, splitSentences, wordCount } from '../../lib/text';
 
 export function Texts() {
-  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -20,7 +18,7 @@ export function Texts() {
     return Promise.all(
       all.map(async (t) => {
         const s = await listSentences(t.id);
-        return { t, total: s.length, withAudio: s.filter((x) => x.audioId).length };
+        return { t, total: s.length, withAudio: s.filter((x) => x.audio_id).length };
       }),
     );
   }, []);
@@ -30,7 +28,7 @@ export function Texts() {
   const save = async () => {
     setError('');
     try {
-      const text = await createText(title || '제목 없는 원문', body, user!.id);
+      const text = await createText(title, body);
       setOpen(false);
       setTitle('');
       setBody('');
@@ -106,7 +104,7 @@ export function Texts() {
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-slate-900 truncate">{t.title}</p>
                   <p className="text-xs text-slate-500">
-                    문장 {total}개 · {formatDateTime(t.createdAt)} 등록
+                    문장 {total}개 · {formatDateTime(t.created_at)} 등록
                   </p>
                   <div className="mt-2">
                     <Badge tone={withAudio === total ? 'emerald' : withAudio > 0 ? 'amber' : 'rose'}>

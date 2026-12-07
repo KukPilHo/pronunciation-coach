@@ -52,16 +52,16 @@ export function Login() {
           <div className="grid grid-cols-2 gap-2">
             {DEMO_ACCOUNTS.map((a) => (
               <button
-                key={a.loginId}
+                key={a.login}
                 type="button"
                 disabled={busy}
-                onClick={() => void submit(a.loginId, a.password)}
+                onClick={() => void submit(a.login, a.password)}
                 className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left hover:border-indigo-300 hover:bg-indigo-50 transition-colors"
               >
-                {a.role === 'teacher' ? <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" /> : <UserRound className="w-4 h-4 text-slate-500 shrink-0" />}
+                {a.kind === 'staff' ? <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" /> : <UserRound className="w-4 h-4 text-slate-500 shrink-0" />}
                 <span className="text-sm font-semibold text-slate-800 truncate">
                   {a.name}
-                  <span className="ml-1 text-xs font-medium text-slate-400">{a.role === 'teacher' ? '선생님' : a.grade}</span>
+                  <span className="ml-1 text-xs font-medium text-slate-400">{a.kind === 'staff' ? '선생님' : a.grade}</span>
                 </span>
               </button>
             ))}

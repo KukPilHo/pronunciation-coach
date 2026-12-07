@@ -5,14 +5,14 @@ export function bestBySentence(attempts: Attempt[]): Map<string, Attempt> {
   const best = new Map<string, Attempt>();
   for (const a of attempts) {
     if (!a.result) continue;
-    const cur = best.get(a.sentenceId);
-    if (!cur || a.result.scores.overall > cur.result!.scores.overall) best.set(a.sentenceId, a);
+    const cur = best.get(a.sentence_id);
+    if (!cur || a.result.scores.overall > cur.result!.scores.overall) best.set(a.sentence_id, a);
   }
   return best;
 }
 
 export function recordedSentenceIds(attempts: Attempt[]): Set<string> {
-  return new Set(attempts.map((a) => a.sentenceId));
+  return new Set(attempts.map((a) => a.sentence_id));
 }
 
 export function averageScore(attempts: Attempt[]): number | null {
@@ -37,8 +37,8 @@ export interface WeakSound {
  */
 export function weakSounds(attempts: Attempt[], limit = 5): WeakSound[] {
   const latest = new Map<string, Attempt>();
-  for (const a of [...attempts].sort((x, y) => x.createdAt - y.createdAt)) {
-    if (a.result && a.result.scores.completeness >= 60) latest.set(`${a.studentId}:${a.sentenceId}`, a);
+  for (const a of [...attempts].sort((x, y) => x.recorded_at.localeCompare(y.recorded_at))) {
+    if (a.result && a.result.scores.completeness >= 60) latest.set(`${a.student_id}:${a.sentence_id}`, a);
   }
   const totals = new Map<string, number>();
   const groups = new Map<string, WeakSound>();

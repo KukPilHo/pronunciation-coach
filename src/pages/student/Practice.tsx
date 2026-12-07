@@ -6,8 +6,9 @@ import { PlayButton } from '../../components/Audio';
 import { ModelBanner } from '../../components/ModelBanner';
 import { AnalysisError, PronunciationReport, ScoredSentence } from '../../components/Result';
 import { Button, Card, cx, scoreTone } from '../../components/ui';
-import { addAttempt, assignmentSentences, getAssignment, getAudio, getSettings, listAttempts, listComments, updateAttempt } from '../../data/repo';
-import type { Attempt, Sentence } from '../../data/types';
+import { useSentenceAudio, useStorageBlob } from '../../data/hooks';
+import { addAttempt, assignmentSentences, getAssignment, getSettings, getStorageBlob, listAttempts, listComments, saveAttemptResult } from '../../data/repo';
+import type { Attempt, PronSentence as Sentence } from '../../data/types';
 import { assess } from '../../engine/client';
 import { useRecorder } from '../../lib/audio';
 import { navigate } from '../../lib/router';
@@ -18,7 +19,7 @@ const RATES = [0.7, 0.85, 1];
 
 export function Practice({ assignmentId }: { assignmentId: string }) {
   const { user } = useAuth();
-  const studentId = user!.id;
+  const studentId = user!.student_id!;
   const assignment = useLiveQuery(() => getAssignment(assignmentId), [assignmentId]);
   const sentences = useLiveQuery(async () => (assignment ? assignmentSentences(assignment) : undefined), [assignment?.id]);
   const attempts = useLiveQuery(() => listAttempts(assignmentId, studentId), [assignmentId, studentId]) ?? [];
@@ -37,32 +38,36 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
   useEffect(() => {
     if (opened.current || !sentences) return;
     opened.current = true;
-    const done = new Set(attempts.map((a) => a.sentenceId));
+    const done = new Set(attempts.map((a) => a.sentence_id));
     const first = sentences.findIndex((s) => !done.has(s.id));
     setIndex(first < 0 ? 0 : first);
   }, [sentences, attempts]);
 
   const sentence = sentences?.[index];
-  const audio = useLiveQuery(async () => (sentence?.audioId ? ((await getAudio(sentence.audioId)) ?? null) : null), [sentence?.audioId]);
-  const mine = useMemo(() => attempts.filter((a) => a.sentenceId === sentence?.id), [attempts, sentence?.id]);
-  const shown = mine.find((a) => a.id === viewId) ?? mine[mine.length - 1] ?? null;
+  const { asset: audio, blob: nativeBlob } = useSentenceAudio(sentence);
+  const mine = useMemo(() => attempts.filter((a) => a.sentence_id === sentence?.id), [attempts, sentence?.id]);
+  const shown = mine.find((a) => a.log_id === viewId) ?? mine[mine.length - 1] ?? null;
+  const studentBlob = useStorageBlob(shown?.audio_path);
   const best = useMemo(() => bestBySentence(attempts), [attempts]);
-  const recordedCount = sentences ? sentences.filter((s) => attempts.some((a) => a.sentenceId === s.id)).length : 0;
+  const recordedCount = sentences ? sentences.filter((s) => attempts.some((a) => a.sentence_id === s.id)).length : 0;
   const allDone = !!sentences && sentences.length > 0 && recordedCount === sentences.length;
 
   useEffect(() => setViewId(null), [sentence?.id]);
 
-  const analyze = async (attempt: Attempt, s: Sentence) => {
-    setAnalyzing((prev) => new Set(prev).add(attempt.id));
+  // Analysis runs in this browser; only the result is stored (PUT /pron/attempts/{log_id}/result).
+  const analyze = async (attempt: Attempt, s: Sentence, blob?: Blob) => {
+    setAnalyzing((prev) => new Set(prev).add(attempt.log_id));
     try {
-      const result = await assess(attempt.audio, s.text, s.reference);
-      await updateAttempt(attempt.id, { result, error: undefined });
+      const audioBlob = blob ?? (await getStorageBlob(attempt.audio_path));
+      if (!audioBlob) throw new Error('녹음 파일을 찾지 못했어요. 다시 녹음해 주세요.');
+      const result = await assess(audioBlob, s.text, s.reference);
+      await saveAttemptResult(attempt.log_id, result);
     } catch (e) {
-      await updateAttempt(attempt.id, { error: e instanceof Error ? e.message : '분석에 실패했어요.' });
+      await saveAttemptResult(attempt.log_id, null, e instanceof Error ? e.message : '분석에 실패했어요.');
     } finally {
       setAnalyzing((prev) => {
         const next = new Set(prev);
-        next.delete(attempt.id);
+        next.delete(attempt.log_id);
         return next;
       });
     }
@@ -72,17 +77,16 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
     if (!sentence || !assignment) return;
     const settings = await getSettings();
     const attempt = await addAttempt({
-      assignmentId,
-      textId: assignment.textId,
-      sentenceId: sentence.id,
-      studentId,
+      assignment_id: assignmentId,
+      sentence_id: sentence.id,
+      student_id: studentId,
+      prompt: sentence.text,
       audio: blob,
-      durationSec,
+      duration_sec: durationSec,
       engine: settings.engine,
-      result: null,
     });
-    setViewId(attempt.id);
-    void analyze(attempt, sentence);
+    setViewId(attempt.log_id);
+    void analyze(attempt, sentence, blob);
   };
 
   const toggleRecord = async () => {
@@ -107,9 +111,9 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
     );
   }
 
-  const busy = shown ? analyzing.has(shown.id) : false;
-  const sentenceComments = comments.filter((c) => c.sentenceId === sentence.id);
-  const generalComments = comments.filter((c) => c.sentenceId === null);
+  const busy = shown ? analyzing.has(shown.log_id) : false;
+  const sentenceComments = comments.filter((c) => c.sentence_id === sentence.id);
+  const generalComments = comments.filter((c) => c.sentence_id === null);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -141,7 +145,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
       <div className="flex gap-1.5 overflow-x-auto custom-scrollbar pb-1">
         {sentences.map((s, i) => {
           const b = best.get(s.id);
-          const recorded = attempts.some((a) => a.sentenceId === s.id);
+          const recorded = attempts.some((a) => a.sentence_id === s.id);
           const tone = scoreTone(b?.result?.scores.overall);
           return (
             <button
@@ -155,7 +159,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
               )}
               title={b ? `${b.result!.scores.overall}점` : recorded ? '녹음함' : '아직 안 함'}
             >
-              {s.order}
+              {s.ord}
             </button>
           );
         })}
@@ -165,7 +169,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-bold text-indigo-600">문장 {sentence.order}</span>
+          <span className="text-xs font-bold text-indigo-600">문장 {sentence.ord}</span>
           <button type="button" onClick={() => setShowKo((v) => !v)} className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800">
             <Languages className="w-3.5 h-3.5" /> 해석 {showKo ? '숨기기' : '보기'}
           </button>
@@ -173,15 +177,15 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
         <ScoredSentence
           text={sentence.text}
           result={busy ? null : (shown?.result ?? null)}
-          nativeBlob={audio?.blob}
-          studentBlob={shown?.audio}
+          nativeBlob={nativeBlob}
+          studentBlob={studentBlob}
           reference={sentence.reference}
         />
         {showKo && sentence.translation && <p className="mt-3 text-sm text-slate-500">{sentence.translation}</p>}
 
         <div className="mt-5 pt-5 border-t border-slate-100 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <PlayButton blob={audio?.blob} rate={rate} label="원어민 음원" variant="solid" fallbackText={sentence.text} />
+            <PlayButton blob={nativeBlob} rate={rate} label="원어민 음원" variant="solid" fallbackText={sentence.text} />
             <div className="flex rounded-xl border border-slate-200 overflow-hidden">
               {RATES.map((r) => (
                 <button key={r} type="button" onClick={() => setRate(r)} className={cx('px-2.5 h-10 text-xs font-bold', rate === r ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50')}>
@@ -189,7 +193,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
                 </button>
               ))}
             </div>
-            {shown && <PlayButton blob={shown.audio} label="내 녹음" />}
+            {shown && <PlayButton blob={studentBlob} label="내 녹음" />}
             {!audio && <span className="text-xs text-amber-700">음원 준비 전이라 기기 음성으로 재생돼요.</span>}
           </div>
 
@@ -237,8 +241,8 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
           ) : shown.result ? (
             <PronunciationReport
               result={shown.result}
-              nativeBlob={audio?.blob}
-              studentBlob={shown.audio}
+              nativeBlob={nativeBlob}
+              studentBlob={studentBlob}
               reference={sentence.reference}
             />
           ) : (
@@ -268,15 +272,15 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
               const tone = scoreTone(a.result?.scores.overall);
               return (
                 <button
-                  key={a.id}
+                  key={a.log_id}
                   type="button"
-                  onClick={() => setViewId(a.id)}
-                  className={cx('rounded-xl border px-3 py-1.5 text-left', shown?.id === a.id ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 bg-white hover:bg-slate-50')}
+                  onClick={() => setViewId(a.log_id)}
+                  className={cx('rounded-xl border px-3 py-1.5 text-left', shown?.log_id === a.log_id ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 bg-white hover:bg-slate-50')}
                 >
                   <span className="block text-[11px] text-slate-500">
-                    {i + 1}회 · {formatDateTime(a.createdAt)}
+                    {i + 1}회 · {formatDateTime(a.recorded_at)}
                   </span>
-                  <span className={cx('text-sm font-bold', tone.text)}>{a.result ? `${a.result.scores.overall}점` : analyzing.has(a.id) ? '분석 중' : '미분석'}</span>
+                  <span className={cx('text-sm font-bold', tone.text)}>{a.result ? `${a.result.scores.overall}점` : analyzing.has(a.log_id) ? '분석 중' : '미분석'}</span>
                 </button>
               );
             })}

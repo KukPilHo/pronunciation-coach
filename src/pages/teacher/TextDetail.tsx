@@ -4,14 +4,15 @@ import { ArrowLeft, Languages, Loader2, Merge, RefreshCw, Trash2, Volume2, X } f
 import { PlayButton } from '../../components/Audio';
 import { ModelBanner } from '../../components/ModelBanner';
 import { Badge, Button, Card, inputClass, ProgressBar } from '../../components/ui';
-import { deleteSentence, deleteText, getAudio, getSettings, getText, listSentences, mergeWithNext, saveSettings, updateSentence } from '../../data/repo';
-import type { Sentence } from '../../data/types';
+import { useSentenceAudio } from '../../data/hooks';
+import { deleteSentence, deleteText, getSettings, getText, listSentences, mergeWithNext, saveSettings, updateSentence } from '../../data/repo';
+import type { PronSentence as Sentence } from '../../data/types';
 import { navigate } from '../../lib/router';
 import { translateToKorean, translatorAvailable } from '../../lib/translate';
 import { AZURE_VOICES, generateSentenceAudio, KOKORO_VOICES } from '../../tts/client';
 
 function SentenceRow({ s, isLast, busy, onRegenerate }: { s: Sentence; isLast: boolean; busy: boolean; onRegenerate: () => void }) {
-  const audio = useLiveQuery(async () => (s.audioId ? ((await getAudio(s.audioId)) ?? null) : null), [s.audioId]);
+  const { asset, blob } = useSentenceAudio(s);
   const [text, setText] = useState(s.text);
   const [ko, setKo] = useState(s.translation);
   useEffect(() => setText(s.text), [s.text]);
@@ -19,7 +20,7 @@ function SentenceRow({ s, isLast, busy, onRegenerate }: { s: Sentence; isLast: b
 
   return (
     <div className="flex gap-3 py-3 border-b border-slate-100 last:border-0">
-      <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-1">{s.order}</span>
+      <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-1">{s.ord}</span>
       <div className="flex-1 min-w-0 space-y-1.5">
         <textarea
           className={`${inputClass} font-semibold resize-none`}
@@ -42,8 +43,8 @@ function SentenceRow({ s, isLast, busy, onRegenerate }: { s: Sentence; isLast: b
           <span className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
             <Loader2 className="w-3.5 h-3.5 animate-spin" /> 생성 중
           </span>
-        ) : audio ? (
-          <PlayButton blob={audio.blob} size="sm" label={`${audio.durationSec.toFixed(1)}초`} />
+        ) : asset && blob ? (
+          <PlayButton blob={blob} size="sm" label={`${asset!.duration_sec.toFixed(1)}초`} />
         ) : (
           <Badge tone="rose">음원 없음</Badge>
         )}
@@ -56,7 +57,7 @@ function SentenceRow({ s, isLast, busy, onRegenerate }: { s: Sentence; isLast: b
               <Merge className="w-3.5 h-3.5" />
             </button>
           )}
-          <button type="button" title="문장 삭제" onClick={() => confirm(`${s.order}번 문장을 삭제할까요?`) && void deleteSentence(s.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+          <button type="button" title="문장 삭제" onClick={() => confirm(`${s.ord}번 문장을 삭제할까요?`) && void deleteSentence(s.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -117,9 +118,9 @@ export function TextDetail({ textId }: { textId: string }) {
   if (text === undefined || sentences === undefined || !settings) return <p className="text-sm text-slate-500">불러오는 중…</p>;
   if (!text) return <p className="text-sm text-slate-500">원문을 찾을 수 없습니다.</p>;
 
-  const missing = sentences.filter((s) => !s.audioId);
+  const missing = sentences.filter((s) => !s.audio_id);
   const noKo = sentences.filter((s) => !s.translation.trim()).length;
-  const voices = settings.ttsProvider === 'azure' ? AZURE_VOICES : KOKORO_VOICES;
+  const voices = settings.tts_provider === 'azure' ? AZURE_VOICES : KOKORO_VOICES;
 
   return (
     <div className="space-y-4">
@@ -151,8 +152,8 @@ export function TextDetail({ textId }: { textId: string }) {
           <Volume2 className="w-4 h-4 text-indigo-600" />
           <select
             className={`${inputClass} max-w-56`}
-            value={voices.some((v) => v.id === settings.ttsVoice) ? settings.ttsVoice : voices[0].id}
-            onChange={(e) => void saveSettings({ ttsVoice: e.target.value })}
+            value={voices.some((v) => v.id === settings.tts_voice) ? settings.tts_voice : voices[0].id}
+            onChange={(e) => void saveSettings({ tts_voice: e.target.value })}
             disabled={!!job}
           >
             {voices.map((v) => (

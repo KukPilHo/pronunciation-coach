@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CheckCircle2, ChevronRight, MessageSquare, Send, Trash2 } from 'lucide-react';
-import { useAuth } from '../../auth';
 import { PlayButton } from '../../components/Audio';
 import { PronunciationReport, ScoredSentence } from '../../components/Result';
 import { Badge, Button, Card, cx, EmptyState, inputClass, ProgressBar, scoreTone } from '../../components/ui';
@@ -10,15 +9,15 @@ import {
   assignmentSentences,
   deleteComment,
   getAssignment,
-  getAudio,
-  getUser,
+  getStudent,
   listAssignments,
   listAttempts,
   listAttemptsForAssignment,
   listComments,
   listStudents,
 } from '../../data/repo';
-import type { Attempt, Comment, Sentence } from '../../data/types';
+import { useSentenceAudio, useStorageBlob } from '../../data/hooks';
+import type { Attempt, PronComment as Comment, PronSentence as Sentence } from '../../data/types';
 import { readable } from '../../engine/phonemes';
 import { navigate } from '../../lib/router';
 import { averageScore, bestBySentence, weakSounds, type WeakSound } from '../../lib/stats';
@@ -54,7 +53,7 @@ function AssignmentPicker() {
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-slate-900 truncate">{a.title}</p>
                 <p className="text-xs text-slate-500">
-                  학생 {a.studentIds.length}명 · 마감 {formatDate(a.dueAt)}
+                  학생 {a.student_ids.length}명 · 마감 {formatDate(a.due_on)}
                 </p>
               </div>
               <ChevronRight className="w-5 h-5 text-slate-300" />
@@ -73,18 +72,18 @@ function Overview({ assignmentId }: { assignmentId: string }) {
     const [sentences, attempts, students] = await Promise.all([assignmentSentences(a), listAttemptsForAssignment(a.id), listStudents()]);
     const rows = await Promise.all(
       students
-        .filter((s) => a.studentIds.includes(s.id))
+        .filter((s) => a.student_ids.includes(s.id))
         .map(async (s) => {
-          const mine = attempts.filter((x) => x.studentId === s.id);
+          const mine = attempts.filter((x) => x.student_id === s.id);
           const comments = await listComments(a.id, s.id);
           return {
             s,
-            done: new Set(mine.map((x) => x.sentenceId)).size,
+            done: new Set(mine.map((x) => x.sentence_id)).size,
             recordings: mine.length,
             avg: averageScore(mine),
             weak: weakSounds(mine, 3),
             comments: comments.length,
-            last: mine.length ? Math.max(...mine.map((x) => x.createdAt)) : null,
+            last: mine.length ? mine[mine.length - 1].recorded_at : null,
           };
         }),
     );
@@ -105,7 +104,7 @@ function Overview({ assignmentId }: { assignmentId: string }) {
       <div>
         <h2 className="text-xl font-extrabold text-slate-900">{a.title}</h2>
         <p className="text-sm text-slate-500">
-          {total}문장 · 마감 {formatDate(a.dueAt)}
+          {total}문장 · 마감 {formatDate(a.due_on)}
         </p>
       </div>
 
@@ -177,11 +176,10 @@ function Overview({ assignmentId }: { assignmentId: string }) {
 }
 
 function CommentBox({ assignmentId, studentId, sentenceId, comments, placeholder }: { assignmentId: string; studentId: string; sentenceId: string | null; comments: Comment[]; placeholder: string }) {
-  const { user } = useAuth();
   const [body, setBody] = useState('');
   const send = async () => {
     if (!body.trim()) return;
-    await addComment({ assignmentId, studentId, sentenceId, teacherId: user!.id, body: body.trim() });
+    await addComment({ assignment_id: assignmentId, student_id: studentId, sentence_id: sentenceId, body: body.trim() });
     setBody('');
   };
   return (
@@ -190,7 +188,7 @@ function CommentBox({ assignmentId, studentId, sentenceId, comments, placeholder
         <div key={c.id} className="flex items-start gap-2 rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-sm text-indigo-900">
           <MessageSquare className="w-4 h-4 shrink-0 mt-0.5" />
           <span className="flex-1">{c.body}</span>
-          <span className="text-[11px] text-indigo-400 whitespace-nowrap">{formatDateTime(c.createdAt)}</span>
+          <span className="text-[11px] text-indigo-400 whitespace-nowrap">{formatDateTime(c.created_at)}</span>
           <button type="button" title="코멘트 삭제" onClick={() => void deleteComment(c.id)} className="text-indigo-300 hover:text-rose-500">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -207,28 +205,29 @@ function CommentBox({ assignmentId, studentId, sentenceId, comments, placeholder
 }
 
 function SentenceResult({ sentence, attempts, comments, assignmentId, studentId }: { sentence: Sentence; attempts: Attempt[]; comments: Comment[]; assignmentId: string; studentId: string }) {
-  const audio = useLiveQuery(async () => (sentence.audioId ? ((await getAudio(sentence.audioId)) ?? null) : null), [sentence.audioId]);
+  const { blob: nativeBlob } = useSentenceAudio(sentence);
   const best = useMemo(() => [...attempts].filter((a) => a.result).sort((a, b) => b.result!.scores.overall - a.result!.scores.overall)[0], [attempts]);
   const [viewId, setViewId] = useState<string | null>(null);
-  const shown = attempts.find((a) => a.id === viewId) ?? best ?? attempts[attempts.length - 1] ?? null;
+  const shown = attempts.find((a) => a.log_id === viewId) ?? best ?? attempts[attempts.length - 1] ?? null;
+  const studentBlob = useStorageBlob(shown?.audio_path);
 
   return (
     <Card className="p-4 space-y-3">
       <div className="flex items-start gap-3">
-        <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{sentence.order}</span>
+        <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{sentence.ord}</span>
         <div className="flex-1 min-w-0">
           <ScoredSentence
             text={sentence.text}
             result={shown?.result ?? null}
             size="md"
-            nativeBlob={audio?.blob}
-            studentBlob={shown?.audio}
+            nativeBlob={nativeBlob}
+            studentBlob={studentBlob}
             reference={sentence.reference}
           />
         </div>
         <div className="flex flex-col gap-1.5 shrink-0">
-          <PlayButton blob={audio?.blob} size="sm" label="원어민" />
-          {shown && <PlayButton blob={shown.audio} size="sm" label="학생" variant="solid" />}
+          <PlayButton blob={nativeBlob} size="sm" label="원어민" />
+          {shown && <PlayButton blob={studentBlob} size="sm" label="학생" variant="solid" />}
         </div>
       </div>
 
@@ -239,21 +238,21 @@ function SentenceResult({ sentence, attempts, comments, assignmentId, studentId 
           <div className="flex flex-wrap gap-1.5">
             {attempts.map((a, i) => (
               <button
-                key={a.id}
+                key={a.log_id}
                 type="button"
-                onClick={() => setViewId(a.id)}
-                className={cx('rounded-lg border px-2.5 py-1 text-xs font-semibold', shown?.id === a.id ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}
+                onClick={() => setViewId(a.log_id)}
+                className={cx('rounded-lg border px-2.5 py-1 text-xs font-semibold', shown?.log_id === a.log_id ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}
               >
                 {i + 1}회 · <span className={scoreTone(a.result?.scores.overall).text}>{a.result ? `${a.result.scores.overall}점` : '미분석'}</span>
-                <span className="ml-1 font-medium text-slate-400">{formatDateTime(a.createdAt)}</span>
+                <span className="ml-1 font-medium text-slate-400">{formatDateTime(a.recorded_at)}</span>
               </button>
             ))}
           </div>
           {shown?.result && (
             <PronunciationReport
               result={shown.result}
-              nativeBlob={audio?.blob}
-              studentBlob={shown.audio}
+              nativeBlob={nativeBlob}
+              studentBlob={studentBlob}
               reference={sentence.reference}
               compact
             />
@@ -271,7 +270,7 @@ function SentenceResult({ sentence, attempts, comments, assignmentId, studentId 
 function StudentDetail({ assignmentId, studentId }: { assignmentId: string; studentId: string }) {
   const data = useLiveQuery(async () => {
     const a = await getAssignment(assignmentId);
-    const student = await getUser(studentId);
+    const student = await getStudent(studentId);
     if (!a || !student) return null;
     const [sentences, attempts, comments] = await Promise.all([assignmentSentences(a), listAttempts(a.id, studentId), listComments(a.id, studentId)]);
     return { a, student, sentences, attempts, comments };
@@ -281,7 +280,7 @@ function StudentDetail({ assignmentId, studentId }: { assignmentId: string; stud
   if (!data) return <p className="text-sm text-slate-500">결과를 찾을 수 없습니다.</p>;
   const { a, student, sentences, attempts, comments } = data;
   const best = bestBySentence(attempts);
-  const done = new Set(attempts.map((x) => x.sentenceId)).size;
+  const done = new Set(attempts.map((x) => x.sentence_id)).size;
   const avg = averageScore(attempts);
   const dims = (['accuracy', 'fluency', 'completeness', 'prosody'] as const).map((k) => {
     const vals = [...best.values()].map((x) => x.result!.scores[k]).filter((v): v is number => v !== null);
@@ -323,12 +322,14 @@ function StudentDetail({ assignmentId, studentId }: { assignmentId: string; stud
                 <strong>{w.ipa}</strong> ({readable(w.ipa)}){w.heard && ` → ${w.heard}`} · {w.count}회 <span className="text-rose-500">{w.words.join(', ')}</span>
               </span>
             ))}
-            {weakSounds(attempts, 1).length === 0 && <span className="text-sm text-slate-400">분석된 녹음이 없습니다.</span>}
+            {weakSounds(attempts, 1).length === 0 && (
+              <span className="text-sm text-slate-400">{attempts.some((a) => a.result) ? '놓친 소리가 없어요.' : '분석된 녹음이 없습니다.'}</span>
+            )}
           </div>
         </div>
         <div>
           <p className="text-xs font-semibold text-slate-500 mb-1.5">과제 전체 코멘트</p>
-          <CommentBox assignmentId={assignmentId} studentId={studentId} sentenceId={null} comments={comments.filter((c) => c.sentenceId === null)} placeholder="학생에게 전할 말을 적어 주세요" />
+          <CommentBox assignmentId={assignmentId} studentId={studentId} sentenceId={null} comments={comments.filter((c) => c.sentence_id === null)} placeholder="학생에게 전할 말을 적어 주세요" />
         </div>
       </Card>
 
@@ -337,8 +338,8 @@ function StudentDetail({ assignmentId, studentId }: { assignmentId: string; stud
           <SentenceResult
             key={s.id}
             sentence={s}
-            attempts={attempts.filter((x) => x.sentenceId === s.id)}
-            comments={comments.filter((c) => c.sentenceId === s.id)}
+            attempts={attempts.filter((x) => x.sentence_id === s.id)}
+            comments={comments.filter((c) => c.sentence_id === s.id)}
             assignmentId={assignmentId}
             studentId={studentId}
           />

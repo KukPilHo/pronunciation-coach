@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { useAuth } from '../../auth';
 import { Badge, Button, Card, cx, EmptyState, Field, inputClass, ProgressBar } from '../../components/ui';
-import { assignmentSentences, createAssignment, deleteAssignment, listAssignments, listAttemptsForAssignment, listSentences, listStudents, listTexts } from '../../data/repo';
+import { assignmentSentences, createAssignment, deleteAssignment, listAssignments, listAttemptsForAssignment, listClasses, listSentences, listStudents, listTexts } from '../../data/repo';
 import { navigate } from '../../lib/router';
 import { formatDate } from '../../lib/text';
 
 export function Assignments() {
-  const { user } = useAuth();
   const texts = useLiveQuery(() => listTexts(), []) ?? [];
   const students = useLiveQuery(() => listStudents(), []) ?? [];
+  const classes = useLiveQuery(() => listClasses(), []) ?? [];
+  /** '' = pick students one by one */
+  const [classId, setClassId] = useState('');
   const [open, setOpen] = useState(false);
   const [textId, setTextId] = useState('');
   const [from, setFrom] = useState(1);
@@ -33,13 +34,13 @@ export function Assignments() {
         const ids = new Set(ss.map((s) => s.id));
         const perStudent = new Map<string, Set<string>>();
         for (const at of attempts) {
-          if (!ids.has(at.sentenceId)) continue;
-          if (!perStudent.has(at.studentId)) perStudent.set(at.studentId, new Set());
-          perStudent.get(at.studentId)!.add(at.sentenceId);
+          if (!ids.has(at.sentence_id)) continue;
+          if (!perStudent.has(at.student_id)) perStudent.set(at.student_id, new Set());
+          perStudent.get(at.student_id)!.add(at.sentence_id);
         }
-        const completed = a.studentIds.filter((id) => (perStudent.get(id)?.size ?? 0) >= ss.length && ss.length > 0).length;
-        const started = a.studentIds.filter((id) => (perStudent.get(id)?.size ?? 0) > 0).length;
-        const noAudio = ss.filter((s) => !s.audioId).length;
+        const completed = a.student_ids.filter((id) => (perStudent.get(id)?.size ?? 0) >= ss.length && ss.length > 0).length;
+        const started = a.student_ids.filter((id) => (perStudent.get(id)?.size ?? 0) > 0).length;
+        const noAudio = ss.filter((s) => !s.audio_id).length;
         return { a, total: ss.length, completed, started, noAudio };
       }),
     );
@@ -50,20 +51,26 @@ export function Assignments() {
     setTextId(texts[0]?.id ?? '');
     setTitle('');
     setDue('');
-    setPicked(new Set(students.map((s) => s.id)));
+    pickClass(classes[0]?.id ?? '');
+  };
+
+  /** Choosing a class selects its current members (they can still be adjusted). */
+  const pickClass = (id: string) => {
+    setClassId(id);
+    setPicked(new Set(id ? students.filter((s) => s.class_ids.includes(id)).map((s) => s.id) : students.map((s) => s.id)));
   };
 
   const save = async () => {
     const text = texts.find((t) => t.id === textId);
     if (!text) return;
     await createAssignment({
-      textId,
+      text_id: textId,
+      class_id: classId || null,
       title: title.trim() || `${text.title} (${from}~${to}번 문장)`,
-      fromOrder: Math.min(from, to),
-      toOrder: Math.max(from, to),
-      studentIds: [...picked],
-      dueAt: due ? new Date(`${due}T23:59:59`).getTime() : null,
-      createdBy: user!.id,
+      from_ord: from,
+      to_ord: to,
+      student_ids: [...picked],
+      due_on: due || null,
     });
     setOpen(false);
   };
@@ -111,6 +118,16 @@ export function Assignments() {
             </Field>
           </div>
           <div>
+            <Field label="대상 반">
+              <select className={`${inputClass} sm:max-w-xs mb-3`} value={classId} onChange={(e) => pickClass(e.target.value)}>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="">반 없이 학생 직접 고르기</option>
+              </select>
+            </Field>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-semibold text-slate-600">
                 대상 학생 ({picked.size}/{students.length})
@@ -160,16 +177,16 @@ export function Assignments() {
                 <p className="font-bold text-slate-900 truncate">{a.title}</p>
                 <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
                   <span>
-                    {a.fromOrder}~{a.toOrder}번 · {total}문장
+                    {a.from_ord}~{a.to_ord}번 · {total}문장
                   </span>
                   <span className="flex items-center gap-1">
-                    <CalendarDays className="w-3.5 h-3.5" /> {formatDate(a.dueAt)}
+                    <CalendarDays className="w-3.5 h-3.5" /> {formatDate(a.due_on)}
                   </span>
                   {noAudio > 0 && <Badge tone="amber">음원 없는 문장 {noAudio}개</Badge>}
                 </p>
-                <ProgressBar value={a.studentIds.length ? completed / a.studentIds.length : 0} className="mt-3" />
+                <ProgressBar value={a.student_ids.length ? completed / a.student_ids.length : 0} className="mt-3" />
                 <p className="text-xs text-slate-500 mt-1.5">
-                  완료 <strong className="text-slate-800">{completed}</strong> / {a.studentIds.length}명 · 진행 중 {started - completed}명 · 시작 전 {a.studentIds.length - started}명
+                  완료 <strong className="text-slate-800">{completed}</strong> / {a.student_ids.length}명 · 진행 중 {started - completed}명 · 시작 전 {a.student_ids.length - started}명
                 </p>
               </button>
               <div className="flex flex-col items-end gap-2 shrink-0">

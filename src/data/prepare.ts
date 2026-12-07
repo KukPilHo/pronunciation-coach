@@ -41,7 +41,7 @@ export async function prepareSampleAudio(): Promise<void> {
   if (!sample) return;
 
   const sentences = await listSentences(sample.id);
-  const targets = sentences.filter((s) => !s.audioId || !hasWordTimings(s.reference));
+  const targets = sentences.filter((s) => !s.audio_id || !hasWordTimings(s.reference));
   if (!targets.length) return;
 
   try {
@@ -52,7 +52,7 @@ export async function prepareSampleAudio(): Promise<void> {
       const byOrder = new Map(manifest.items.map((item) => [item.order, item]));
 
       const matched = targets
-        .map((s) => ({ sentence: s, item: byText.get(s.text) ?? byOrder.get(s.order) }))
+        .map((s) => ({ sentence: s, item: byText.get(s.text) ?? byOrder.get(s.ord) }))
         .filter((x): x is { sentence: (typeof targets)[number]; item: SampleManifestItem } => !!x.item);
 
       if (matched.length > 0) {
@@ -65,7 +65,7 @@ export async function prepareSampleAudio(): Promise<void> {
             const blob = await res.blob();
             await setSentenceAudio(
               sentence.id,
-              { source: 'tts', provider: manifest.provider, voice: manifest.voice, blob, durationSec: item.durationSec },
+              { source: 'tts', provider: manifest.provider, voice: manifest.voice, blob, duration_sec: item.durationSec },
               item.reference,
             );
             done += 1;
@@ -80,7 +80,7 @@ export async function prepareSampleAudio(): Promise<void> {
     // Fall back to in-browser synthesis only if pre-generated files are missing.
   }
 
-  const missing = sentences.filter((s) => !s.audioId);
+  const missing = sentences.filter((s) => !s.audio_id);
   if (!missing.length) return;
   samplePrep.set({ running: true, done: 0, total: missing.length });
   try {

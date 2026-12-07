@@ -25,7 +25,7 @@ export function Settings() {
   const [key, setKey] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
   if (!s) return null;
-  const azureReady = !!s.azureKey;
+  const azureReady = !!s.azure_key;
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -68,15 +68,15 @@ export function Settings() {
         <h3 className="font-bold text-slate-900">원어민 음원</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <Choice
-            active={s.ttsProvider === 'kokoro'}
-            onClick={() => void saveSettings({ ttsProvider: 'kokoro', ttsVoice: 'af_heart' })}
+            active={s.tts_provider === 'kokoro'}
+            onClick={() => void saveSettings({ tts_provider: 'kokoro', tts_voice: 'af_heart' })}
             icon={<Cpu className="w-4 h-4 text-indigo-600" />}
             title="오픈소스 음성 (무료)"
             body="Kokoro 음성 모델로 미국식 발음 음원을 만듭니다. 한 번 만든 음원은 저장되어 다시 쓰입니다."
           />
           <Choice
-            active={s.ttsProvider === 'azure'}
-            onClick={() => azureReady && void saveSettings({ ttsProvider: 'azure', ttsVoice: 'en-US-JennyNeural' })}
+            active={s.tts_provider === 'azure'}
+            onClick={() => azureReady && void saveSettings({ tts_provider: 'azure', tts_voice: 'en-US-JennyNeural' })}
             icon={<Cloud className="w-4 h-4 text-sky-600" />}
             title="Azure 음성 (유료)"
             body={azureReady ? 'Azure Neural 음성으로 음원을 만듭니다.' : '아래에 Azure 키를 저장하면 선택할 수 있습니다.'}
@@ -93,19 +93,19 @@ export function Settings() {
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Field label="키">
-              <input className={inputClass} type="password" value={key ?? s.azureKey} onChange={(e) => setKey(e.target.value)} placeholder="Azure Speech key" autoComplete="off" />
+              <input className={inputClass} type="password" value={key ?? s.azure_key} onChange={(e) => setKey(e.target.value)} placeholder="Azure Speech key" autoComplete="off" />
             </Field>
           </div>
           <Field label="지역">
-            <input className={inputClass} value={region ?? s.azureRegion} onChange={(e) => setRegion(e.target.value)} placeholder="koreacentral" />
+            <input className={inputClass} value={region ?? s.azure_region} onChange={(e) => setRegion(e.target.value)} placeholder="koreacentral" />
           </Field>
         </div>
         <Button
           variant="secondary"
           disabled={key === null && region === null}
           onClick={async () => {
-            const patch = { azureKey: (key ?? s.azureKey).trim(), azureRegion: (region ?? s.azureRegion).trim() };
-            await saveSettings(patch.azureKey ? patch : { ...patch, engine: 'local', ttsProvider: 'kokoro', ttsVoice: 'af_heart' });
+            const patch = { azure_key: (key ?? s.azure_key).trim(), azure_region: (region ?? s.azure_region).trim() };
+            await saveSettings(patch.azure_key ? patch : { ...patch, engine: 'local', tts_provider: 'kokoro', tts_voice: 'af_heart' });
             setKey(null);
             setRegion(null);
           }}

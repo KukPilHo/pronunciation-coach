@@ -2,7 +2,7 @@
 // Kokoro model (free, runs in the browser) or Azure Neural TTS.
 // Uploaded human recordings will plug in as a third AudioSource later.
 import { getSettings, setSentenceAudio } from '../data/repo';
-import type { Sentence, Settings } from '../data/types';
+import type { AppSettings, PronSentence } from '../data/types';
 import { profileReference } from '../engine/client';
 import { decodeToMono16k, encodeWav, resampleLinear } from '../lib/audio';
 import { createStore } from '../lib/store';
@@ -76,12 +76,12 @@ function kokoro(text: string, voice: string) {
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // NOT YET VERIFIED against a live Azure key (see engine/azure.ts).
-async function azure(text: string, voice: string, s: Settings): Promise<Blob> {
-  if (!s.azureKey) throw new Error('Azure 키가 설정되지 않았습니다.');
-  const res = await fetch(`https://${s.azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+async function azure(text: string, voice: string, s: AppSettings): Promise<Blob> {
+  if (!s.azure_key) throw new Error('Azure 키가 설정되지 않았습니다.');
+  const res = await fetch(`https://${s.azure_region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: 'POST',
     headers: {
-      'Ocp-Apim-Subscription-Key': s.azureKey,
+      'Ocp-Apim-Subscription-Key': s.azure_key,
       'Content-Type': 'application/ssml+xml',
       'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
     },
@@ -95,16 +95,16 @@ async function azure(text: string, voice: string, s: Settings): Promise<Blob> {
 const speakable = (text: string) => text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
 
 /** Synthesize one sentence, build its timing profile and store both. */
-export async function generateSentenceAudio(sentence: Sentence): Promise<void> {
+export async function generateSentenceAudio(sentence: PronSentence): Promise<void> {
   const s = await getSettings();
   let blob: Blob;
   let samples16k: Float32Array;
-  if (s.ttsProvider === 'azure') {
-    const voice = AZURE_VOICES.some((v) => v.id === s.ttsVoice) ? s.ttsVoice : AZURE_VOICES[0].id;
+  if (s.tts_provider === 'azure') {
+    const voice = AZURE_VOICES.some((v) => v.id === s.tts_voice) ? s.tts_voice : AZURE_VOICES[0].id;
     blob = await azure(speakable(sentence.text), voice, s);
     samples16k = await decodeToMono16k(blob);
   } else {
-    const voice = KOKORO_VOICES.some((v) => v.id === s.ttsVoice) ? s.ttsVoice : KOKORO_VOICES[0].id;
+    const voice = KOKORO_VOICES.some((v) => v.id === s.tts_voice) ? s.tts_voice : KOKORO_VOICES[0].id;
     const out = await kokoro(speakable(sentence.text), voice);
     blob = encodeWav(out.samples, out.sampleRate);
     samples16k = resampleLinear(out.samples, out.sampleRate, 16000);
@@ -112,7 +112,7 @@ export async function generateSentenceAudio(sentence: Sentence): Promise<void> {
   const reference = await profileReference(samples16k, sentence.text).catch(() => null);
   await setSentenceAudio(
     sentence.id,
-    { source: 'tts', provider: s.ttsProvider, voice: s.ttsVoice, blob, durationSec: samples16k.length / 16000 },
+    { source: 'tts', provider: s.tts_provider, voice: s.tts_voice, blob, duration_sec: samples16k.length / 16000 },
     reference,
   );
 }

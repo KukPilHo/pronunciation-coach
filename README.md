@@ -18,6 +18,13 @@ Chrome에서 `http://localhost:3100` 을 엽니다. 로그인 화면의 데모 �
 - 모든 데이터(원문, 음원, 녹음, 점수, 계정)는 **이 브라우저의 IndexedDB**에만 저장됩니다. 기기 간 공유가 없고, 비밀번호도 평문입니다.
 - 서버 DB로 옮길 때는 `src/data/repo.ts` 한 파일만 다시 구현하면 됩니다. 화면은 이 파일의 함수만 호출합니다.
 
+## 학원관리 시스템 호환 (v0.2, 진행 중)
+
+- 데이터 형식은 학원관리 시스템 v1.0.0의 DB 표·API와 같은 모양입니다 (`snake_case`, uuid, 학년 값, 반 필수 등록).
+- 녹음 한 번은 학원관리의 `speaking_logs` 한 행이고, 분석 요약은 `speaking_assessments`(1~5점)에도 남습니다.
+- 설계: [docs/ams-compat.md](docs/ams-compat.md) · DB 초안: [supabase/pron_v0_2_draft.sql](supabase/pron_v0_2_draft.sql) (아직 실행 전)
+- 브라우저 저장소 이름이 `pronunciation-coach-v2`로 바뀌어, v0.1 데모에서 남긴 기록은 보이지 않습니다.
+
 ## 구조
 
 | 위치 | 역할 |
@@ -27,7 +34,7 @@ Chrome에서 `http://localhost:3100` 을 엽니다. 로그인 화면의 데모 �
 | `src/engine/azure.ts` | Azure 발음 평가 어댑터 (**실제 키로 미검증**) |
 | `src/engine/feedback.ts`, `phonemes.ts` | 규칙 기반 한국어 코칭 문구, 한국인이 자주 혼동하는 소리 쌍 |
 | `src/tts/` | 원어민 음원: Kokoro(오픈소스, 브라우저) 또는 Azure Neural TTS (**미검증**) |
-| `src/data/` | 데이터 형식, 저장소(`repo.ts`), 데모 계정과 샘플 원문 |
+| `src/data/` | 학원관리 호환 데이터 형식(`types.ts`), 화면용 데이터 함수(`repo.ts`), 브라우저 저장(`local/`), 데모 학원·반·계정과 샘플 원문(`seed.ts`) |
 | `src/pages/teacher/` | 원문, 과제, 결과·코멘트, 학생, 설정 |
 | `src/pages/student/` | 과제 목록, 연습·분석 화면 |
 

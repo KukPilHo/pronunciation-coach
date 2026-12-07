@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
-import { useAuth } from './auth';
+import { isStaff, useAuth } from './auth';
 import { navigate, useRoute } from './lib/router';
 import { Login } from './pages/Login';
 import { StudentApp } from './pages/student/StudentApp';
@@ -9,7 +9,7 @@ import { TeacherApp } from './pages/teacher/TeacherApp';
 export default function App() {
   const { user, ready } = useAuth();
   const route = useRoute();
-  const home = user?.role === 'teacher' ? 't' : 's';
+  const home = isStaff(user) ? 't' : 's';
 
   // Keep each role inside its own area.
   useEffect(() => {
@@ -24,5 +24,5 @@ export default function App() {
     );
   }
   if (!user) return <Login />;
-  return user.role === 'teacher' ? <TeacherApp /> : <StudentApp />;
+  return isStaff(user) ? <TeacherApp /> : <StudentApp />;
 }

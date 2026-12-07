@@ -7,27 +7,27 @@ import { assignmentSentences, getText, listAssignmentsForStudent, listAttempts, 
 import { readable, tipFor } from '../../engine/phonemes';
 import { navigate } from '../../lib/router';
 import { averageScore, recordedSentenceIds, weakSounds } from '../../lib/stats';
-import { formatDate } from '../../lib/text';
+import { formatDate, isPastDue } from '../../lib/text';
 
 export function StudentHome() {
   const { user } = useAuth();
   const rows = useLiveQuery(async () => {
-    const assignments = await listAssignmentsForStudent(user!.id);
+    const assignments = await listAssignmentsForStudent(user!.student_id!);
     return Promise.all(
       assignments.map(async (a) => {
         const [sentences, attempts, text, comments] = await Promise.all([
           assignmentSentences(a),
-          listAttempts(a.id, user!.id),
-          getText(a.textId),
-          listComments(a.id, user!.id),
+          listAttempts(a.id, user!.student_id!),
+          getText(a.text_id),
+          listComments(a.id, user!.student_id!),
         ]);
         const ids = new Set(sentences.map((s) => s.id));
         const done = [...recordedSentenceIds(attempts)].filter((id) => ids.has(id)).length;
         return { a, total: sentences.length, done, avg: averageScore(attempts), textTitle: text?.title ?? '', comments: comments.length };
       }),
     );
-  }, [user?.id]);
-  const weak = useLiveQuery(async () => weakSounds(await listAttemptsForStudent(user!.id), 4), [user?.id]);
+  }, [user?.student_id]);
+  const weak = useLiveQuery(async () => weakSounds(await listAttemptsForStudent(user!.student_id!), 4), [user?.student_id]);
 
   return (
     <div className="space-y-6">
@@ -44,7 +44,7 @@ export function StudentHome() {
         <div className="grid gap-3 sm:grid-cols-2">
           {rows?.map(({ a, total, done, avg, textTitle, comments }) => {
             const complete = total > 0 && done >= total;
-            const overdue = !complete && a.dueAt !== null && a.dueAt < Date.now();
+            const overdue = !complete && isPastDue(a.due_on);
             return (
               <button key={a.id} type="button" onClick={() => navigate(`/s/a/${a.id}`)} className="text-left">
                 <Card className="p-4 hover:border-indigo-300 hover:shadow-sm transition-all h-full">
@@ -52,7 +52,7 @@ export function StudentHome() {
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 truncate">{a.title}</p>
                       <p className="text-xs text-slate-500 truncate">
-                        {textTitle} · {a.fromOrder}~{a.toOrder}번 문장
+                        {textTitle} · {a.from_ord}~{a.to_ord}번 문장
                       </p>
                     </div>
                     {complete ? (
@@ -69,7 +69,7 @@ export function StudentHome() {
                       {done} / {total} 문장 녹음
                     </span>
                     <span className="flex items-center gap-1">
-                      <CalendarDays className="w-3.5 h-3.5" /> {formatDate(a.dueAt)}
+                      <CalendarDays className="w-3.5 h-3.5" /> {formatDate(a.due_on)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between mt-3">
