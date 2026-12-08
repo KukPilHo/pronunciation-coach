@@ -1,7 +1,7 @@
 // Turns per-word analysis into scores, ranked issues and feedback. Used by the
 // local engine, the Azure adapter, and when a teacher corrects a judgment.
 import { buildFeedback, buildIssues, selectFocus } from './feedback';
-import { RETRY_BELOW } from './levels';
+import { RETRY_BELOW, scoreHeld } from './levels';
 import type { AssessmentResult } from './types';
 
 /** Overall = 60% sound accuracy, 15% fluency, 15% completeness, 10% prosody. */
@@ -49,5 +49,5 @@ export function finalize(d: Draft): AssessmentResult {
         ? '아직 알아듣기 어려운 곳이 많아요. 음원을 0.85배로 한 번 더 듣고 다시 녹음해 보세요.'
         : null;
 
-  return { ...d, scores, issues, focus, retry, feedback: buildFeedback(scores, issues, focus, words) };
+  return { ...d, scores, issues, focus, retry, feedback: buildFeedback(scores, issues, focus, words, scoreHeld(d)) };
 }

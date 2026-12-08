@@ -5,7 +5,7 @@
 //   (Silpachai et al. 2024);
 // - rank by harm to intelligibility, not by how often a sound appears.
 import { coachEpenthesis, coachNasalization, coachSubstitution, omissionPriority, substitutionPriority } from './korean';
-import { DIMENSIONS, levelFor } from './levels';
+import { DIMENSIONS, HELD_SUMMARY, levelFor } from './levels';
 import { FINAL_CONSONANT_TIP, isVowel } from './phonemes';
 import type { Feedback, Issue, PauseResult, Priority, Scores, WordResult } from './types';
 
@@ -22,6 +22,8 @@ interface Acc {
   heard?: string;
   severity: number;
   confident: boolean;
+  /** Body without word names, used once the issue covers several words. */
+  general?: string;
 }
 
 /** Every issue in the sentence, most important first. */
@@ -72,12 +74,15 @@ export function buildIssues(words: WordResult[], pauses: PauseResult[], rateRati
       const confident = !p.uncertain;
       if (p.inserted) {
         const c = coachEpenthesis(p.ipa, w.text);
-        add({ key: 'epenthesis', kind: 'epenthesis', priority: 1, ...c, word: wi, severity: Math.min(p.score, 60), confident });
+        // Severity from how clearly the added vowel was heard (the consonant itself may be fine).
+        const severity = Math.min(60, Math.round(100 * (1 - (p.insertedP ?? 0.4))));
+        add({ key: 'epenthesis', kind: 'epenthesis', priority: 1, ...c, general: coachEpenthesis(p.ipa).body, word: wi, severity, confident });
       }
       if (!p.issue) return;
       if (p.pattern === 'nasalization' && p.heard) {
         const c = coachNasalization(p.ipa, p.heard, w.text, words[wi + 1]?.text ?? '');
-        add({ key: `nasal:${p.ipa}>${p.heard}`, kind: 'nasalization', priority: 1, ...c, ipa: p.ipa, heard: p.heard, word: wi, severity: p.score, confident });
+        const general = coachNasalization(p.ipa, p.heard).body;
+        add({ key: `nasal:${p.ipa}>${p.heard}`, kind: 'nasalization', priority: 1, ...c, general, ipa: p.ipa, heard: p.heard, word: wi, severity: p.score, confident });
         return;
       }
       const isFinal = pi === w.phonemes.length - 1;
@@ -165,7 +170,7 @@ export function buildIssues(words: WordResult[], pauses: PauseResult[], rateRati
       kind: a.kind,
       priority: a.priority,
       title: a.title,
-      body: a.body,
+      body: a.words.size > 1 && a.general ? a.general : a.body,
       words: [...a.words].sort((x, y) => x - y),
       ipa: a.ipa,
       heard: a.heard,
@@ -173,6 +178,19 @@ export function buildIssues(words: WordResult[], pauses: PauseResult[], rateRati
       uncertain: !a.confident,
     }))
     .sort((x, y) => Number(x.uncertain) - Number(y.uncertain) || x.priority - y.priority || x.severity - y.severity || y.words.length - x.words.length);
+}
+
+/** Title and explanation of `issue` as it applies to one word (for that word's card). */
+export function issueForWord(issue: Issue, words: WordResult[], wi: number): { title: string; body: string } {
+  const w = words[wi];
+  if (w && issue.kind === 'epenthesis') {
+    const p = w.phonemes.find((x) => x.inserted);
+    if (p) return coachEpenthesis(p.ipa, w.text);
+  }
+  if (w && issue.kind === 'nasalization' && issue.ipa && issue.heard) {
+    return coachNasalization(issue.ipa, issue.heard, w.text, words[wi + 1]?.text);
+  }
+  return { title: issue.title, body: issue.body };
 }
 
 /** The 1–2 confident issues the student should fix first. */
@@ -183,10 +201,11 @@ export function selectFocus(issues: Issue[], max = 2): string[] {
     .map((i) => i.key);
 }
 
-export function buildFeedback(scores: Scores, issues: Issue[], focus: string[], words: WordResult[]): Feedback {
+export function buildFeedback(scores: Scores, issues: Issue[], focus: string[], words: WordResult[], held = false): Feedback {
   const level = levelFor(scores.overall);
   const focused = focus.map((k) => issues.find((i) => i.key === k)).filter((i): i is Issue => !!i);
   const tips = focused.map((i) => ({ title: i.title, body: i.body, words: i.words.map((w) => words[w]?.text).filter(Boolean) }));
+  if (held) return { summary: HELD_SUMMARY, praise: '', tips, others: issues.length - focused.length };
 
   const dims: [string, number | null][] = [
     [DIMENSIONS.accuracy.label, scores.accuracy],

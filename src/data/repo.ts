@@ -3,6 +3,7 @@
 // become apiRequest() calls and nothing else changes.
 // Stage 1 (now): everything is stored in this browser via ./local/db.
 import { applyJudgments } from '../engine/judgments';
+import { scoreHeld } from '../engine/levels';
 import type { AssessmentResult, EngineId, ReferenceProfile } from '../engine/types';
 import { splitSentences } from '../lib/text';
 import { db } from './local/db';
@@ -562,7 +563,10 @@ export function toRubric(score: number | null): number | null {
  */
 /** Writes the score columns and the 1–5 summary row the academy system reads. */
 async function writeScores(log_id: string, effective: AssessmentResult, assessor: 'ai' | 'teacher') {
-  const s = effective.scores;
+  // A held score (poor recording) is not reported; the raw numbers stay in `result`.
+  const s = scoreHeld(effective)
+    ? { overall: null, accuracy: null, fluency: null, completeness: null, prosody: null }
+    : effective.scores;
   await db.pron_attempts.update(log_id, {
     overall: s.overall,
     accuracy: s.accuracy,

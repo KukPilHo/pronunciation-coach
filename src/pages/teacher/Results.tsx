@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CheckCircle2, ChevronRight, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { PlayButton } from '../../components/Audio';
 import { priorityChipClass } from '../../components/Priority';
-import { DIMENSIONS } from '../../engine/levels';
+import { shortLabel } from '../../engine/korean';
+import { DIMENSIONS, scoreText, shownScore } from '../../engine/levels';
 import { PronunciationReport, ScoredSentence } from '../../components/Result';
 import { Badge, Button, Card, cx, EmptyState, inputClass, ProgressBar, scoreTone } from '../../components/ui';
 import {
@@ -31,14 +32,7 @@ function WeakChips({ sounds }: { sounds: WeakSound[] }) {
     <div className="flex flex-wrap gap-1">
       {sounds.map((w) => (
         <span key={w.key} className={cx('text-xs font-semibold rounded-full border px-2 py-0.5 whitespace-nowrap', priorityChipClass(w.priority))} title={`${w.title} · ${w.words.join(', ')}`}>
-          {w.ipa ? (
-            <>
-              {w.ipa}
-              {w.heard && <span className="font-medium"> → {w.heard}</span>}
-            </>
-          ) : (
-            w.title
-          )}{' '}
+          {shortLabel(w)}{' '}
           <span className="font-medium opacity-70">×{w.count}</span>
         </span>
       ))}
@@ -262,7 +256,7 @@ function CommentBox({ assignmentId, studentId, sentenceId, comments, placeholder
 
 function SentenceResult({ sentence, attempts, comments, assignmentId, studentId }: { sentence: Sentence; attempts: Attempt[]; comments: Comment[]; assignmentId: string; studentId: string }) {
   const { blob: nativeBlob } = useSentenceAudio(sentence);
-  const best = useMemo(() => [...attempts].filter((a) => a.result).sort((a, b) => b.result!.scores.overall - a.result!.scores.overall)[0], [attempts]);
+  const best = useMemo(() => [...attempts].filter((a) => a.result).sort((a, b) => (shownScore(b.result) ?? -1) - (shownScore(a.result) ?? -1))[0], [attempts]);
   const [viewId, setViewId] = useState<string | null>(null);
   const shown = attempts.find((a) => a.log_id === viewId) ?? best ?? attempts[attempts.length - 1] ?? null;
   const studentBlob = useStorageBlob(shown?.audio_path);
@@ -306,7 +300,7 @@ function SentenceResult({ sentence, attempts, comments, assignmentId, studentId 
                 onClick={() => setViewId(a.log_id)}
                 className={cx('rounded-lg border px-2.5 py-1 text-xs font-semibold', shown?.log_id === a.log_id ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}
               >
-                {i + 1}회 · <span className={scoreTone(a.result?.scores.overall).text}>{a.result ? `${a.result.scores.overall}점` : '미분석'}</span>
+                {i + 1}회 · <span className={scoreTone(shownScore(a.result)).text}>{a.result ? scoreText(a.result) : '미분석'}</span>
                 <span className="ml-1 font-medium text-slate-400">{formatDateTime(a.recorded_at)}</span>
               </button>
             ))}

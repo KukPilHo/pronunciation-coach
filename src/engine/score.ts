@@ -4,7 +4,7 @@
 import { forcedAlign } from './align';
 import { finalize } from './finalize';
 import { epentheticVowels, nasalOf } from './korean';
-import { acceptedTokens, CONFUSABLE, ENGLISH_TOKENS, isVowel, WEAK_VOWELS } from './phonemes';
+import { acceptedTokens, CONFUSABLE, ENGLISH_TOKENS, isTrueConsonant, isVowel, similarSound, WEAK_VOWELS } from './phonemes';
 import { assessQuality } from './quality';
 import type {
   AssessmentResult,
@@ -16,7 +16,7 @@ import type {
   WordResult,
 } from './types';
 
-export const ENGINE_VERSION = 'local-w2v-espeak/0.3';
+export const ENGINE_VERSION = 'local-w2v-espeak/0.4';
 
 /** Seconds per model output frame (wav2vec2: 320-sample stride at 16 kHz). */
 export const FRAME_SEC = 0.02;
@@ -34,6 +34,8 @@ const CAL = {
   confusableWeight: 0.8,
   omissionMaxProb: 0.25,
   wordOmissionScore: 28,
+  /** A sound heard in a phoneme's slot with at least this probability means the word was said, not skipped. */
+  wordHeardProb: 0.5,
   pauseMinSec: 0.35,
   silenceDbBelowPeak: 30,
   // Confidence: a flag is shown as certain only with clear evidence.
@@ -272,6 +274,36 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array, p
     }
   });
 
+  // ---- The same vowel insertion when the next consonant was dropped ("stopped" → "stoppeu").
+  // The aligner then puts the added vowel in the dropped consonant's slot, where it
+  // looks like "t said as a vowel". Count it as a vowel added after the previous
+  // consonant, and the consonant as missing.
+  flat.forEach((p, i) => {
+    const prev = flat[i - 1];
+    // Only a real consonant (not "ju" in "valuable", whose vowel part is meant to be heard).
+    if (!prev || prev.word !== p.word || !isTrueConsonant(p.ipa) || isVowel(prev.ipa)) return;
+    const r = phonemeResults[i];
+    const heard = r.heard;
+    if (r.issue !== 'substitution' || !heard || !(isVowel(heard) || heard === 'j')) return;
+    if ((r.p ?? 0) >= CAL.omissionMaxProb) return;
+    const heardP = r.altP ?? 0;
+    const weak = heardP < CAL.epenthesisConfidentProb || poorAudio;
+    const before = phonemeResults[i - 1];
+    if (!before.inserted) {
+      before.inserted = heard;
+      before.insertedP = heardP;
+      if (!before.issue) {
+        if (weak) before.uncertain = true;
+        else delete before.uncertain;
+      }
+    }
+    r.issue = 'omission';
+    delete r.heard;
+    // The vowel found right after this consonant was the same one.
+    delete r.inserted;
+    delete r.insertedP;
+  });
+
   // ---- words
   const energy = frameEnergyDb(audio, T);
   let cursor = 0;
@@ -284,8 +316,27 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array, p
       : 0;
     const omitted = ph.filter((p) => p.issue === 'omission').length;
     const flagged = ph.filter((p) => p.issue || p.inserted);
+    // A word said with wrong sounds ("of" → "op") scores low too, but something was
+    // clearly heard in its place: that is a mispronunciation, not a skipped word.
+    // When a word really is skipped, the aligner squeezes it next to its neighbours
+    // and picks up their edge sounds ("Hare" → h in the slot of a skipped "The"),
+    // so those do not count, and more than half of the sounds must be heard.
+    const neighbour = new Set([
+      ...acceptedTokens(g2pWords[index - 1]?.phonemes.at(-1) ?? ''),
+      ...acceptedTokens(g2pWords[index + 1]?.phonemes[0] ?? ''),
+    ]);
+    const heard = ph.filter(
+      (p) =>
+        !p.issue ||
+        (p.issue === 'substitution' &&
+          !!p.heard &&
+          (p.altP ?? 0) >= CAL.wordHeardProb &&
+          similarSound(p.ipa, p.heard) &&
+          !neighbour.has(p.heard)),
+    ).length;
+    const silent = heard <= ph.length / 2;
     let errorType: WordResult['errorType'] = 'none';
-    if (ph.length && (score < CAL.wordOmissionScore || omitted / ph.length >= 0.7)) errorType = 'omission';
+    if (ph.length && (omitted / ph.length >= 0.7 || (score < CAL.wordOmissionScore && silent))) errorType = 'omission';
     else if (score < CAL.flagBelow || flagged.length) errorType = 'mispronunciation';
     // An inserted vowel adds a syllable, so the word counts as mispronounced.
     const certainInsert = ph.some((p) => p.inserted && !p.uncertain);

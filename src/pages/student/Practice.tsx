@@ -10,6 +10,7 @@ import { useSentenceAudio, useStorageBlob } from '../../data/hooks';
 import { addAttempt, addDispute, assignmentSentences, getAssignment, getSettings, getStorageBlob, listAttempts, listComments, saveAttemptResult } from '../../data/repo';
 import type { Attempt, PronSentence as Sentence } from '../../data/types';
 import { assess } from '../../engine/client';
+import { scoreText, shownScore } from '../../engine/levels';
 import { useRecorder } from '../../lib/audio';
 import { navigate } from '../../lib/router';
 import { bestBySentence } from '../../lib/stats';
@@ -271,7 +272,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
           <p className="text-xs font-bold text-slate-500 mb-2">이 문장의 녹음 기록 ({mine.length}회)</p>
           <div className="flex flex-wrap gap-2">
             {mine.map((a, i) => {
-              const tone = scoreTone(a.result?.scores.overall);
+              const tone = scoreTone(shownScore(a.result));
               return (
                 <button
                   key={a.log_id}
@@ -282,7 +283,7 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
                   <span className="block text-[11px] text-slate-500">
                     {i + 1}회 · {formatDateTime(a.recorded_at)}
                   </span>
-                  <span className={cx('text-sm font-bold', tone.text)}>{a.result ? `${a.result.scores.overall}점` : analyzing.has(a.log_id) ? '분석 중' : '미분석'}</span>
+                  <span className={cx('text-sm font-bold', tone.text)}>{a.result ? scoreText(a.result) : analyzing.has(a.log_id) ? '분석 중' : '미분석'}</span>
                 </button>
               );
             })}

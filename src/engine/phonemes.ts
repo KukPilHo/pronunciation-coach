@@ -79,6 +79,33 @@ export const CONFUSABLE: Record<string, string[]> = {
   ɪ: ['iː'],
 };
 
+const OBSTRUENTS = new Set(['p', 'b', 't', 'd', 'k', 'ɡ', 'f', 'v', 'θ', 'ð', 's', 'z', 'ʃ', 'ʒ', 'h', 'tʃ', 'dʒ', 'ʔ', 'ɾ']);
+const NASALS = new Set(['m', 'n', 'ŋ', 'n̩']);
+const APPROXIMANTS = new Set(['l', 'ɹ', 'r', 'w', 'j', 'əl', 'ɫ', 'ɻ']);
+
+function soundClass(token: string): string {
+  if (isVowel(token) && token !== 'n̩' && token !== 'əl') return 'vowel';
+  if (OBSTRUENTS.has(token)) return 'obstruent';
+  if (NASALS.has(token)) return 'nasal';
+  if (APPROXIMANTS.has(token)) return 'approximant';
+  return token;
+}
+
+/** Stop, fricative, affricate or nasal: not a glide (j, w, "ju") or liquid. */
+export function isTrueConsonant(token: string): boolean {
+  return OBSTRUENTS.has(token) || (NASALS.has(token) && token !== 'n̩');
+}
+
+/**
+ * True when `heard` is a plausible way to mispronounce `expected` (vowel for
+ * vowel, stop/fricative for stop/fricative, a known Korean swap ...). A
+ * different sentence read by mistake fills every slot with unrelated sounds.
+ */
+export function similarSound(expected: string, heard: string): boolean {
+  if (CONFUSABLE[expected]?.includes(heard)) return true;
+  return soundClass(expected) === soundClass(heard);
+}
+
 /** Reduced vowels accepted in function words. */
 export const WEAK_VOWELS = ['ə', 'ɐ', 'ᵻ', 'ɪ', 'ʌ', 'ɚ', 'i'];
 

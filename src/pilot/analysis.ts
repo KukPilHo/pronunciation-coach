@@ -6,7 +6,7 @@
 // numbers between two teachers as the ceiling. See docs/pilot-protocol.md.
 import type { Attempt, PronRating, PronSentence, RatingWordKind, StudentWithAccount } from '../data/types';
 import { buildIssues } from '../engine/feedback';
-import { levelFor } from '../engine/levels';
+import { levelFor, scoreHeld } from '../engine/levels';
 import type { AssessmentResult, Issue, IssueKind, Priority } from '../engine/types';
 
 export interface PilotItem {
@@ -273,13 +273,15 @@ export function analyzePilot(items: PilotItem[]): PilotReport {
     }
   seconds.sort((a, b) => a - b);
 
-  // ── sentence level: every usable rating is one (engine, teacher) pair
+  // ── sentence level: every usable rating is one (engine, teacher) pair.
+  // Recordings where the engine held its score (poor audio) have no engine level.
   const eScore: number[] = [];
   const eLevel: number[] = [];
   const tLevel: number[] = [];
   const pairs: { item: PilotItem; rating: PronRating }[] = [];
   for (const it of items)
     for (const r of it.ratings) {
+      if (scoreHeld(it.result)) continue;
       if (r.unusable || r.intelligibility === null) continue;
       eScore.push(it.result.scores.overall);
       eLevel.push(engineLevel(it.result.scores.overall));

@@ -31,6 +31,28 @@ export const DIMENSIONS = {
 
 export const DISCLAIMER = '자동 분석 결과예요. 공인 시험 점수가 아니에요.';
 
+/**
+ * On a poor recording (noise, clipping, too quiet) the scores are not shown:
+ * uncertain words are left out of the average, so the number would only look
+ * better than the recording deserves. The raw numbers stay in the result.
+ */
+export function scoreHeld(result: { quality?: { level: string } | null }): boolean {
+  return result.quality?.level === 'poor';
+}
+
+export const HELD_LABEL = '점수 보류';
+
+/** The overall score to show, or null while it is held (or not analyzed). */
+export function shownScore(result: { scores: { overall: number }; quality?: { level: string } | null } | null | undefined): number | null {
+  return result && !scoreHeld(result) ? result.scores.overall : null;
+}
+
+/** "87점", "점수 보류" — for lists of attempts. */
+export function scoreText(result: { scores: { overall: number }; quality?: { level: string } | null }): string {
+  return scoreHeld(result) ? HELD_LABEL : `${result.scores.overall}점`;
+}
+export const HELD_SUMMARY = '녹음 상태가 좋지 않아 이번에는 점수를 매기지 않았어요. 조용한 곳에서 다시 녹음해 주세요.';
+
 /** Below this overall score the student is asked to record again. */
 export const RETRY_BELOW = 60;
 

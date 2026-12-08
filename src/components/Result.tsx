@@ -18,7 +18,8 @@ import {
   ThumbsUp,
   Volume2,
 } from 'lucide-react';
-import { DIMENSIONS, DISCLAIMER, levelFor } from '../engine/levels';
+import { issueForWord } from '../engine/feedback';
+import { DIMENSIONS, DISCLAIMER, HELD_LABEL, levelFor, scoreHeld } from '../engine/levels';
 import { readable } from '../engine/phonemes';
 import type { AssessmentResult, Issue, ReferenceProfile, WordResult } from '../engine/types';
 import { PriorityBadge } from './Priority';
@@ -445,8 +446,11 @@ export function ScoreSummary({
   compact?: boolean;
   referenceDuration?: number | null;
 }) {
-  const s = result.scores;
-  const g = gradeInfo(s.overall);
+  const held = scoreHeld(result);
+  const s = held ? { overall: null, accuracy: null, fluency: null, completeness: null, prosody: null } : result.scores;
+  const g = held
+    ? { grade: HELD_LABEL, label: '다시 녹음해 주세요', badge: 'bg-slate-100 text-slate-700 border-slate-300', accent: 'from-slate-50 via-white to-white' }
+    : gradeInfo(result.scores.overall);
   const totalWords = result.words.length;
   const goodWords = result.words.filter((w) => w.errorType === 'none' && w.score >= 80).length;
   const omittedCount = result.words.filter((w) => w.errorType === 'omission').length;
@@ -494,7 +498,7 @@ export function ScoreSummary({
             <ScoreRing score={s.overall} size={compact ? 74 : 96} label={DIMENSIONS.overall.label} />
             <div className="sm:hidden">
               <span className={cx('inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border', g.badge)}>
-                <Award className="w-3.5 h-3.5" /> {g.grade} · {g.label}
+                {held ? <Mic className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />} {g.grade} · {g.label}
               </span>
             </div>
           </div>
@@ -502,7 +506,7 @@ export function ScoreSummary({
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="hidden sm:flex flex-wrap items-center gap-2">
               <span className={cx('inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border', g.badge)}>
-                <Award className="w-3.5 h-3.5" /> {g.grade} · {g.label}
+                {held ? <Mic className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />} {g.grade} · {g.label}
               </span>
             </div>
             <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{result.feedback.summary}</p>
@@ -516,7 +520,8 @@ export function ScoreSummary({
         </div>
       </div>
 
-      {/* 4-Axis Diagnostic Grid */}
+      {/* 4-Axis Diagnostic Grid (hidden while the score is held: its numbers would not be trustworthy) */}
+      {!held && (
       <div className={cx('grid gap-2.5', compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2')}>
         {metrics.map((m) => {
           const tone = scoreTone(m.value);
@@ -538,9 +543,10 @@ export function ScoreSummary({
           );
         })}
       </div>
+      )}
 
       {/* Pace & Duration Gauge */}
-      {!compact && result.rateRatio !== null && (
+      {!compact && !held && result.rateRatio !== null && (
         <PaceGauge
           rateRatio={result.rateRatio}
           speechRate={result.speechRate}
@@ -653,7 +659,8 @@ function ModelPronunciationSection({
             const displayScore = w.errorType === 'mispronunciation' ? Math.min(w.score, 79) : w.score;
             const tone = scoreTone(displayScore);
             const wordIssue = (result.issues ?? []).find((i) => i.words.includes(idx) && i.kind !== 'pause');
-            const tip = wordIssue && !w.teacher ? { label: wordIssue.title, body: wordIssue.body } : null;
+            const own = wordIssue && !w.teacher ? issueForWord(wordIssue, result.words, idx) : null;
+            const tip = own ? { label: own.title, body: own.body } : null;
             const canPlayMine = !!studentBlob && w.errorType !== 'omission' && w.end > w.start;
 
             return (
@@ -717,7 +724,7 @@ function ModelPronunciationSection({
                         key={pi}
                         className={cx(
                           'rounded-lg border px-2 py-1 text-center min-w-[40px]',
-                          hasIssue ? cx(pt.bg, pt.border) : 'bg-slate-50 border-slate-200/80',
+                          hasIssue ? cx(pt.bg, pt.border) : p.inserted ? 'bg-rose-50/60 border-rose-200' : 'bg-slate-50 border-slate-200/80',
                         )}
                       >
                         <div className={cx('text-xs font-bold font-mono leading-tight', pt.text)}>{p.ipa}</div>
@@ -725,6 +732,11 @@ function ModelPronunciationSection({
                         <div className={cx('text-[10px] font-bold tabular-nums mt-0.5', pt.text)}>{p.score}</div>
                         {p.issue === 'substitution' && p.heard && <div className="text-[10px] font-bold text-rose-600 leading-tight">→{p.heard}</div>}
                         {p.issue === 'omission' && <div className="text-[10px] font-bold text-slate-500 leading-tight">빠짐</div>}
+                        {p.inserted && (
+                          <div className="text-[10px] font-bold text-rose-600 leading-tight" title="이 자음 뒤에 모음이 붙었어요">
+                            +{['tʃ', 'dʒ', 'ʃ', 'ʒ'].includes(p.ipa) ? '이' : '으'}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -939,47 +951,28 @@ export function PronunciationReport({
     <div className="space-y-4">
       <ScoreSummary result={result} compact={compact} referenceDuration={reference?.durationSec} />
 
-      {compact ? (
-        <div className="space-y-3">
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 border border-indigo-200/80 rounded-lg px-3 py-1.5 transition-colors"
-          >
-            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            {expanded ? '파형 · 모범 발음 상세 접기' : '파형 비교 · 모범 발음 상세 보기'}
-          </button>
+      {/* What to fix first sits right under the score: on a phone the waveform
+          and sound-by-sound cards below are several screens long. */}
+      <FeedbackList
+        result={result}
+        nativeBlob={nativeBlob}
+        studentBlob={studentBlob}
+        reference={reference}
+        onSelectWord={setActiveWordIndex}
+      />
 
-          {expanded && (
-            <div className="space-y-4">
-              <WaveformCompare
-                nativeBlob={nativeBlob}
-                studentBlob={studentBlob}
-                result={result}
-                reference={reference}
-                activeWordIndex={activeWordIndex}
-                onSelectWord={setActiveWordIndex}
-              />
-              <ModelPronunciationSection
-                result={result}
-                nativeBlob={nativeBlob}
-                studentBlob={studentBlob}
-                reference={reference}
-                activeWordIndex={activeWordIndex}
-                onSelectWord={setActiveWordIndex}
-              />
-            </div>
-          )}
+      {compact && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 border border-indigo-200/80 rounded-lg px-3 py-1.5 transition-colors"
+        >
+          {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          {expanded ? '파형 · 모범 발음 상세 접기' : '파형 비교 · 모범 발음 상세 보기'}
+        </button>
+      )}
 
-          <FeedbackList
-            result={result}
-            nativeBlob={nativeBlob}
-            studentBlob={studentBlob}
-            reference={reference}
-            onSelectWord={setActiveWordIndex}
-          />
-        </div>
-      ) : (
+      {expanded && (
         <>
           <WaveformCompare
             nativeBlob={nativeBlob}
@@ -995,13 +988,6 @@ export function PronunciationReport({
             studentBlob={studentBlob}
             reference={reference}
             activeWordIndex={activeWordIndex}
-            onSelectWord={setActiveWordIndex}
-          />
-          <FeedbackList
-            result={result}
-            nativeBlob={nativeBlob}
-            studentBlob={studentBlob}
-            reference={reference}
             onSelectWord={setActiveWordIndex}
           />
         </>

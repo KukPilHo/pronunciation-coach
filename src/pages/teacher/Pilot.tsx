@@ -415,7 +415,9 @@ function Report({ report, data }: { report: PilotReport; data: Awaited<ReturnTyp
           채점 {quality.n}개 중 선생님이 &lsquo;평가할 수 없음&rsquo;으로 고른 것 {quality.teacherUnusable}개, 엔진이 &lsquo;녹음 상태 나쁨&rsquo;으로 본 것 {quality.enginePoor}개, 둘 다인 것{' '}
           {quality.both}개.
         </p>
-        <p className="text-xs text-slate-500">엔진만 나쁘다고 한 녹음이 많으면 녹음 품질 기준이 너무 엄격한 것이고, 선생님만 고른 녹음이 많으면 너무 느슨한 것입니다.</p>
+        <p className="text-xs text-slate-500">
+          엔진이 녹음 상태가 나쁘다고 본 녹음은 점수를 보류하므로 문장 일치도 계산에서 뺐어요. 엔진만 나쁘다고 한 녹음이 많으면 녹음 품질 기준이 너무 엄격한 것이고, 선생님만 고른 녹음이 많으면 너무 느슨한 것입니다.
+        </p>
       </Card>
 
       <Cases report={report} names={new Map(data.staff.map((x) => [x.user_id, x.name]))} />
