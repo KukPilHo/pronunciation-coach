@@ -1,4 +1,6 @@
 import type { Attempt } from '../data/types';
+import { buildIssues } from '../engine/feedback';
+import type { Priority } from '../engine/types';
 
 /** Highest-scoring analyzed attempt per sentence. */
 export function bestBySentence(attempts: Attempt[]): Map<string, Attempt> {
@@ -22,43 +24,43 @@ export function averageScore(attempts: Attempt[]): number | null {
 }
 
 export interface WeakSound {
-  ipa: string;
+  key: string;
+  title: string;
+  body: string;
+  priority: Priority;
+  ipa?: string;
   heard?: string;
+  /** Number of sentences where it happened. */
   count: number;
-  /** How many times this sound was attempted at all. */
-  total: number;
   words: string[];
 }
 
+const SOUND_KINDS = new Set(['substitution', 'omission', 'final-consonant', 'epenthesis', 'nasalization', 'teacher']);
+
 /**
  * Sounds a student misses most often, from the latest analyzed attempt of each
- * sentence (per student). Attempts where most words are missing are skipped:
- * when the wrong sentence was read, the "heard instead" labels are noise.
+ * sentence (per student): confident issues only, most harmful to intelligibility
+ * first. Attempts where most words are missing are skipped (wrong sentence read).
  */
 export function weakSounds(attempts: Attempt[], limit = 5): WeakSound[] {
   const latest = new Map<string, Attempt>();
   for (const a of [...attempts].sort((x, y) => x.recorded_at.localeCompare(y.recorded_at))) {
     if (a.result && a.result.scores.completeness >= 60) latest.set(`${a.student_id}:${a.sentence_id}`, a);
   }
-  const totals = new Map<string, number>();
   const groups = new Map<string, WeakSound>();
   for (const a of latest.values()) {
-    for (const w of a.result!.words) {
-      if (w.errorType === 'omission') continue;
-      for (const p of w.phonemes) {
-        totals.set(p.ipa, (totals.get(p.ipa) ?? 0) + 1);
-        if (!p.issue) continue;
-        const heard = p.issue === 'substitution' ? p.heard : undefined;
-        const key = `${p.ipa}>${heard ?? ''}`;
-        const g = groups.get(key) ?? { ipa: p.ipa, heard, count: 0, total: 0, words: [] };
-        g.count++;
-        if (!g.words.includes(w.text.toLowerCase()) && g.words.length < 6) g.words.push(w.text.toLowerCase());
-        groups.set(key, g);
+    const r = a.result!;
+    const issues = r.issues ?? buildIssues(r.words, r.pauses, r.rateRatio);
+    for (const i of issues) {
+      if (i.uncertain || !SOUND_KINDS.has(i.kind)) continue;
+      const g = groups.get(i.key) ?? { key: i.key, title: i.title, body: i.body, priority: i.priority, ipa: i.ipa, heard: i.heard, count: 0, words: [] };
+      g.count++;
+      for (const wi of i.words) {
+        const text = r.words[wi]?.text.toLowerCase();
+        if (text && !g.words.includes(text) && g.words.length < 6) g.words.push(text);
       }
+      groups.set(i.key, g);
     }
   }
-  return [...groups.values()]
-    .map((g) => ({ ...g, total: totals.get(g.ipa) ?? g.count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit);
+  return [...groups.values()].sort((a, b) => a.priority - b.priority || b.count - a.count).slice(0, limit);
 }

@@ -7,7 +7,9 @@
 // Demo note: the key is sent straight from the browser. For production, issue
 // short-lived tokens from a server instead.
 import { encodeWav } from '../lib/audio';
-import { buildFeedback } from './feedback';
+import { buildFeedback, buildIssues, selectFocus } from './feedback';
+import { RETRY_BELOW } from './levels';
+import { assessQuality } from './quality';
 import type { AssessmentResult, AssessRequest, PhonemeResult, WordResult } from './types';
 
 const TICK = 1e-7;
@@ -77,6 +79,9 @@ export async function assessAzure(req: AssessRequest, key: string, region: strin
     completeness: Math.round(top.CompletenessScore ?? 0),
     prosody: top.ProsodyScore === undefined ? null : Math.round(top.ProsodyScore),
   };
+  // Azure's own scores are kept; issues, focus and coaching use the shared rules.
+  const issues = buildIssues(words, [], null);
+  const focus = selectFocus(issues);
   return {
     engine: 'azure',
     engineVersion: 'azure-rest/v1',
@@ -86,6 +91,11 @@ export async function assessAzure(req: AssessRequest, key: string, region: strin
     speechRate: 0,
     rateRatio: null,
     durationSec: req.audio.length / 16000,
-    feedback: buildFeedback({ scores, words, pauses: [], rateRatio: null }),
+    issues,
+    focus,
+    quality: assessQuality(req.audio),
+    retry: scores.overall < RETRY_BELOW ? '아직 알아듣기 어려운 곳이 많아요. 음원을 한 번 더 듣고 다시 녹음해 보세요.' : null,
+    base: { fluency: scores.fluency, prosody: scores.prosody },
+    feedback: buildFeedback(scores, issues, focus, words),
   };
 }

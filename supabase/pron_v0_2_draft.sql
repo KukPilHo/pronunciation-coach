@@ -147,7 +147,7 @@ create index pron_attempts_student_sentence on pron_attempts (student_id, senten
 --   pronunciation = 정확도 0~100 → 1~5, fluency = 유창성 0~100 → 1~5
 --   (환산: 0–39→1, 40–59→2, 60–74→3, 75–89→4, 90–100→5)
 --   grammar, vocabulary = null (낭독이므로 해당 없음)
---   errors = [{type:'phoneme', span:'<단어>', suggestion:'<놓친 소리>'}]
+--   errors = [{type:'<오류 종류>', span:'<단어>', suggestion:'P<우선순위> <설명>'}]  -- 확실한 지적만
 --   model  = pron_attempts.engine 버전
 
 -- 약한 소리는 학원관리의 skills / student_skill_stats 축에 올린다.
@@ -167,6 +167,37 @@ create table pron_comments (
   created_at    timestamptz not null default now(),
   created_by    uuid references auth.users(id)
 );
+
+-- ───────────────────────────────────────────────────────────────
+-- E-2. 선생님 판정 수정과 학생 이의 제기 (v0.3)
+-- ───────────────────────────────────────────────────────────────
+-- 엔진 결과(pron_attempts.result)는 그대로 두고, 수정은 따로 저장한다.
+-- 점수 열(overall 등)과 speaking_assessments 요약은 수정을 반영해 다시 계산한다(assessor='teacher').
+-- 쌓인 수정 기록은 엔진 점수 기준을 맞추는 정답 데이터로 쓴다.
+create table pron_judgments (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references academies(id) on delete cascade,
+  log_id      uuid not null references pron_attempts(log_id) on delete cascade,
+  word_index  integer not null check (word_index >= 0),
+  verdict     text not null check (verdict in ('correct', 'incorrect')),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references auth.users(id),
+  unique (log_id, word_index)
+);
+
+create table pron_disputes (
+  id           uuid primary key default gen_random_uuid(),
+  academy_id   uuid not null references academies(id) on delete cascade,
+  log_id       uuid not null references pron_attempts(log_id) on delete cascade,
+  student_id   uuid not null references students(id) on delete cascade,
+  word_index   integer,                       -- null = 녹음 전체
+  note         text not null default '',
+  status       text not null default 'open' check (status in ('open', 'resolved')),
+  created_at   timestamptz not null default now(),
+  resolved_at  timestamptz,
+  resolved_by  uuid references auth.users(id)
+);
+create index pron_disputes_open on pron_disputes (academy_id) where status = 'open';
 
 -- ───────────────────────────────────────────────────────────────
 -- F. 학원별 설정 (API 키는 여기에 두지 않는다. 서버 환경변수)
@@ -218,6 +249,15 @@ create policy pron_attempts_read on pron_attempts for select to authenticated
 
 alter table pron_comments enable row level security;
 create policy pron_comments_read on pron_comments for select to authenticated
+  using (can_view_student(student_id) or is_self_student(student_id));
+
+alter table pron_judgments enable row level security;
+create policy pron_judgments_read on pron_judgments for select to authenticated
+  using (exists (select 1 from pron_attempts a where a.log_id = pron_judgments.log_id
+                 and (can_view_student(a.student_id) or is_self_student(a.student_id))));
+
+alter table pron_disputes enable row level security;
+create policy pron_disputes_read on pron_disputes for select to authenticated
   using (can_view_student(student_id) or is_self_student(student_id));
 
 alter table pron_settings enable row level security;

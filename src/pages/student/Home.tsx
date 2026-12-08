@@ -2,9 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, CheckCircle2, ChevronRight, MessageSquare, Target } from 'lucide-react';
 import { useAuth } from '../../auth';
 import { ModelBanner } from '../../components/ModelBanner';
+import { PriorityBadge } from '../../components/Priority';
 import { Badge, Card, cx, EmptyState, ProgressBar, scoreTone } from '../../components/ui';
 import { assignmentSentences, getText, listAssignmentsForStudent, listAttempts, listAttemptsForStudent, listComments } from '../../data/repo';
-import { readable, tipFor } from '../../engine/phonemes';
 import { navigate } from '../../lib/router';
 import { averageScore, recordedSentenceIds, weakSounds } from '../../lib/stats';
 import { formatDate, isPastDue } from '../../lib/text';
@@ -98,32 +98,26 @@ export function StudentHome() {
 
       <section>
         <h3 className="text-sm font-bold text-slate-500 mb-2 flex items-center gap-1.5">
-          <Target className="w-4 h-4" /> 내가 자주 놓치는 소리
+          <Target className="w-4 h-4" /> 내가 먼저 고칠 소리 <span className="font-medium text-slate-400">(알아듣기에 영향이 큰 순서)</span>
         </h3>
         {weak && weak.length === 0 ? (
           <Card className="p-4 text-sm text-slate-500">녹음을 분석하면 자주 놓치는 소리가 여기에 모입니다.</Card>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {weak?.map((w) => {
-              const tip = tipFor(w.ipa, w.heard);
-              return (
-                <Card key={`${w.ipa}${w.heard}`} className="p-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold flex items-center justify-center">{w.ipa}</span>
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-800 text-sm">
-                        {tip.label}
-                        {w.heard && <span className="ml-1 text-rose-600 font-semibold">→ {readable(w.heard)}처럼 들림</span>}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {w.count}번 놓침 · {w.words.join(', ')}
-                      </p>
-                    </div>
+            {weak?.map((w) => (
+              <Card key={w.key} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-800 text-sm">{w.title}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {w.count}개 문장 · {w.words.join(', ')}
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-600 mt-2">{tip.body}</p>
-                </Card>
-              );
-            })}
+                  <PriorityBadge priority={w.priority} />
+                </div>
+                <p className="text-sm text-slate-600 mt-2">{w.body}</p>
+              </Card>
+            ))}
           </div>
         )}
       </section>

@@ -2,8 +2,10 @@
 // Pure functions only (no DOM, no model), so the same code runs in the browser
 // worker and in the Node test script.
 import { forcedAlign } from './align';
-import { buildFeedback } from './feedback';
+import { finalize } from './finalize';
+import { epentheticVowels, nasalOf } from './korean';
 import { acceptedTokens, CONFUSABLE, ENGLISH_TOKENS, isVowel, WEAK_VOWELS } from './phonemes';
+import { assessQuality } from './quality';
 import type {
   AssessmentResult,
   G2PWord,
@@ -14,7 +16,7 @@ import type {
   WordResult,
 } from './types';
 
-export const ENGINE_VERSION = 'local-w2v-espeak/0.1';
+export const ENGINE_VERSION = 'local-w2v-espeak/0.3';
 
 /** Seconds per model output frame (wav2vec2: 320-sample stride at 16 kHz). */
 export const FRAME_SEC = 0.02;
@@ -34,7 +36,17 @@ const CAL = {
   wordOmissionScore: 28,
   pauseMinSec: 0.35,
   silenceDbBelowPeak: 30,
-  weights: { accuracy: 0.6, fluency: 0.15, completeness: 0.15, prosody: 0.1 },
+  // Confidence: a flag is shown as certain only with clear evidence.
+  confidentConfusableProb: 0.4,
+  confidentAltProb: 0.5,
+  confidentOmissionMaxProb: 0.1,
+  // Korean patterns
+  nasalMinProb: 0.35,
+  // CTC models mark a vowel with a one-frame spike, so a single strong frame is enough.
+  epenthesisPeakProb: 0.45,
+  epenthesisMinFrames: 1,
+  epenthesisFrameProb: 0.3,
+  epenthesisConfidentProb: 0.6,
 };
 
 export interface ModelOutput {
@@ -91,7 +103,7 @@ interface Timeline {
   observedStress: (number | null)[];
 }
 
-function emptyResult(g2pWords: G2PWord[], durationSec: number): AssessmentResult {
+function emptyResult(g2pWords: G2PWord[], durationSec: number, audio: Float32Array): AssessmentResult {
   const words: WordResult[] = g2pWords.map((w, index) => ({
     index,
     text: w.text,
@@ -101,25 +113,25 @@ function emptyResult(g2pWords: G2PWord[], durationSec: number): AssessmentResult
     end: 0,
     phonemes: w.phonemes.map((ipa) => ({ ipa, score: 0, issue: 'omission', start: 0, end: 0 })),
   }));
-  const scores = { overall: 0, accuracy: 0, fluency: 0, completeness: 0, prosody: null };
-  return {
+  const r = finalize({
     engine: 'local',
     engineVersion: ENGINE_VERSION,
-    scores,
     words,
     pauses: [],
     speechRate: 0,
     rateRatio: null,
     durationSec,
-    feedback: {
-      summary: '목소리가 거의 들리지 않았어요. 마이크 가까이에서 다시 녹음해 보세요.',
-      praise: '',
-      tips: [],
-    },
+    quality: assessQuality(audio),
+    base: { fluency: 0, prosody: null },
+  });
+  return {
+    ...r,
+    retry: '목소리가 거의 들리지 않았어요. 마이크 가까이에서 문장을 끝까지 다시 녹음해 보세요.',
+    feedback: { ...r.feedback, summary: '목소리가 거의 들리지 않았어요.', tips: [] },
   };
 }
 
-function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array): Timeline | null {
+function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array, poorAudio = false): Timeline | null {
   const { probs, T, V, vocab, blankId } = model;
   const flat: { word: number; pos: number; ipa: string }[] = [];
   g2pWords.forEach((w, wi) => w.phonemes.forEach((ipa, pos) => flat.push({ word: wi, pos, ipa })));
@@ -164,10 +176,15 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array): 
       }
     }
 
+    // Korean nasal assimilation: a word-final stop before m/n said as a nasal ("big man" → "bing man").
+    const w = g2pWords[p.word];
+    const nextWordFirst = g2pWords[p.word + 1]?.phonemes[0];
+    const nasal = p.pos === w.phonemes.length - 1 && (nextWordFirst === 'm' || nextWordFirst === 'n') ? nasalOf(p.ipa) : undefined;
+
     // Known confusion pair (th/s, v/b, r/l ...) heard clearly in this slot?
     let confTok = '';
     let confP = 0;
-    for (const tok of CONFUSABLE[p.ipa] ?? []) {
+    for (const tok of [...(CONFUSABLE[p.ipa] ?? []), ...(nasal ? [nasal] : [])]) {
       const id = idOf(tok);
       if (id === undefined || set.has(id)) continue;
       for (let t = Math.min(winStart, a.start); t <= Math.max(winEnd, a.end); t++) {
@@ -178,7 +195,7 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array): 
         }
       }
     }
-    const confused = confP >= CAL.confusableMinProb;
+    const confused = confP >= (nasal && confTok === nasal ? CAL.nasalMinProb : CAL.confusableMinProb);
     const effective = confused ? Math.max(0.005, pExp - confP * CAL.confusableWeight) : pExp;
 
     const score = Math.round(clamp(100 * Math.pow(effective, CAL.gamma)));
@@ -192,19 +209,67 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array): 
       end: (a.end + 1) * FRAME_SEC,
     };
     if (score < CAL.flagBelow) {
+      let certain: boolean;
       if (confused) {
         result.issue = 'substitution';
         result.heard = confTok;
+        if (nasal && confTok === nasal) result.pattern = 'nasalization';
+        certain = confP >= CAL.confidentConfusableProb;
       } else if (best >= CAL.substitutionMinProb && best > pExp) {
         result.issue = 'substitution';
         result.heard = bestTok;
+        certain = best >= CAL.confidentAltProb && best >= 1.5 * pExp;
       } else if (Math.max(best, pExp) < CAL.omissionMaxProb) {
         result.issue = 'omission';
+        certain = Math.max(best, pExp) < CAL.confidentOmissionMaxProb && !w.weak;
       } else {
         result.issue = 'unclear';
+        certain = false;
       }
+      if (!certain || poorAudio) result.uncertain = true;
     }
     return result;
+  });
+
+  // ---- Korean vowel insertion after a consonant ("big" → "bigeu", "street" → "seuteuriteu").
+  // Checked only where the next expected sound is a consonant or the end of the
+  // sentence, so a following vowel is never mistaken for an inserted one.
+  flat.forEach((p, i) => {
+    if (isVowel(p.ipa)) return;
+    const next = flat[i + 1];
+    if (next && isVowel(next.ipa)) return;
+    const a = aligned[i];
+    const end = next ? aligned[i + 1].start - 1 : Math.min(T - 1, a.end + 12);
+    const ids = epentheticVowels(p.ipa)
+      .map(idOf)
+      .filter((x): x is number => x !== undefined && !sets[i].includes(x));
+    let peak = 0;
+    let peakTok = '';
+    let frames = 0;
+    for (let t = a.start; t <= end; t++) {
+      let sum = 0;
+      let top = 0;
+      let topId = -1;
+      for (const id of ids) {
+        const v = probs[t * V + id];
+        sum += v;
+        if (v > top) {
+          top = v;
+          topId = id;
+        }
+      }
+      if (sum >= CAL.epenthesisFrameProb) frames++;
+      if (sum > peak) {
+        peak = sum;
+        peakTok = Object.keys(vocab).find((k) => vocab[k] === topId) ?? '';
+      }
+    }
+    if (peak >= CAL.epenthesisPeakProb && frames >= CAL.epenthesisMinFrames) {
+      const r = phonemeResults[i];
+      r.inserted = peakTok;
+      r.insertedP = Math.round(peak * 1000) / 1000;
+      if (peak < CAL.epenthesisConfidentProb || poorAudio) r.uncertain = true;
+    }
   });
 
   // ---- words
@@ -218,17 +283,24 @@ function analyze(model: ModelOutput, g2pWords: G2PWord[], audio: Float32Array): 
       ? Math.round(0.7 * mean(ph.map((p) => p.score)) + 0.3 * Math.min(...ph.map((p) => p.score)))
       : 0;
     const omitted = ph.filter((p) => p.issue === 'omission').length;
+    const flagged = ph.filter((p) => p.issue || p.inserted);
     let errorType: WordResult['errorType'] = 'none';
     if (ph.length && (score < CAL.wordOmissionScore || omitted / ph.length >= 0.7)) errorType = 'omission';
-    else if (score < CAL.flagBelow || ph.some((p) => p.issue)) errorType = 'mispronunciation';
+    else if (score < CAL.flagBelow || flagged.length) errorType = 'mispronunciation';
+    // An inserted vowel adds a syllable, so the word counts as mispronounced.
+    const certainInsert = ph.some((p) => p.inserted && !p.uncertain);
+    const finalScore = certainInsert ? Math.min(score, 70) : score;
+    const uncertain =
+      errorType === 'mispronunciation' && flagged.length > 0 && flagged.every((p) => p.uncertain) && score >= CAL.wordOmissionScore;
     return {
       index,
       text: w.text,
-      score,
+      score: finalScore,
       errorType,
       start: ph[0]?.start ?? 0,
       end: ph[ph.length - 1]?.end ?? 0,
       phonemes: ph,
+      ...(uncertain ? { uncertain: true } : {}),
     };
   });
 
@@ -335,13 +407,10 @@ export function assessFromModel(
   reference?: ReferenceProfile | null,
 ): AssessmentResult {
   const durationSec = audio.length / 16000;
-  const tl = analyze(model, g2pWords, audio);
-  if (!tl) return emptyResult(g2pWords, durationSec);
+  const quality = assessQuality(audio);
+  const tl = analyze(model, g2pWords, audio, quality.level === 'poor');
+  if (!tl) return emptyResult(g2pWords, durationSec, audio);
   const { words, pauses } = tl;
-
-  const spoken = words.filter((w) => w.errorType !== 'omission');
-  const completeness = Math.round((100 * spoken.length) / Math.max(1, words.length));
-  const accuracy = Math.round(mean(words.map((w) => (w.errorType === 'omission' ? 0 : w.score))));
 
   const ref = reference && reference.words.length === words.length && reference.speechRate > 0 ? reference : null;
   const rateRatio = ref ? tl.speechRate / ref.speechRate : null;
@@ -351,7 +420,7 @@ export function assessFromModel(
   const pausePenalty = Math.min(45, hesitations.length * 8 + hesitations.reduce((a, p) => a + p.duration, 0) * 12);
   const slowBy = rateRatio !== null ? 0.7 - rateRatio : 2.2 / Math.max(0.1, tl.speechRate) - 1;
   const ratePenalty = clamp(slowBy * 100, 0, 30);
-  const fluency = Math.round(clamp(100 - pausePenalty - ratePenalty) * (completeness / 100));
+  const fluencyBase = clamp(100 - pausePenalty - ratePenalty);
 
   // Prosody: word stress + rhythm similarity to the reference audio.
   // Words where even the reference audio does not show dictionary stress by
@@ -364,37 +433,28 @@ export function assessFromModel(
     }
     return true;
   });
-  let prosody: number | null = null;
+  const spoken = words.filter((w) => w.errorType !== 'omission');
+  let prosodyBase: number | null = null;
   if (spoken.length >= 2) {
     const stressScore = stressChecks.length
       ? (100 * stressChecks.filter((w) => w.stress!.ok).length) / stressChecks.length
       : null;
-    const rhythm = ref
-      ? clamp(pearson(tl.wordShares, ref.words.map((w) => w.duration)) * 100)
-      : null;
+    const rhythm = ref ? clamp(pearson(tl.wordShares, ref.words.map((w) => w.duration)) * 100) : null;
     const parts = [stressScore, rhythm].filter((x): x is number => x !== null);
-    if (parts.length) prosody = Math.round(mean(parts) * (0.5 + completeness / 200));
+    if (parts.length) prosodyBase = mean(parts);
   }
 
-  const w = CAL.weights;
-  const overall = Math.round(
-    prosody === null
-      ? (accuracy * w.accuracy + fluency * w.fluency + completeness * w.completeness) / (1 - w.prosody)
-      : accuracy * w.accuracy + fluency * w.fluency + completeness * w.completeness + prosody * w.prosody,
-  );
-
-  const scores = { overall, accuracy, fluency, completeness, prosody };
-  return {
+  return finalize({
     engine: 'local',
     engineVersion: ENGINE_VERSION,
-    scores,
     words,
     pauses,
     speechRate: Math.round(tl.speechRate * 100) / 100,
     rateRatio: rateRatio === null ? null : Math.round(rateRatio * 100) / 100,
     durationSec,
-    feedback: buildFeedback({ scores, words, pauses, rateRatio }),
-  };
+    quality,
+    base: { fluency: fluencyBase, prosody: prosodyBase },
+  });
 }
 
 export { isVowel };

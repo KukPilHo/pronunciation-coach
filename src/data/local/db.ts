@@ -9,6 +9,8 @@ import type {
   PronAttemptRow,
   PronAudioAsset,
   PronComment,
+  PronDispute,
+  PronJudgment,
   PronSentence,
   PronText,
   Profile,
@@ -54,6 +56,8 @@ class LocalDB extends Dexie {
   pron_assignment_students!: Table<PronAssignmentStudent, [string, string]>;
   pron_attempts!: Table<PronAttemptRow, string>;
   pron_comments!: Table<PronComment, string>;
+  pron_judgments!: Table<PronJudgment, string>;
+  pron_disputes!: Table<PronDispute, string>;
   demo_auth_users!: Table<DemoAuthUser, string>;
   storage_objects!: Table<StorageObject, string>;
   demo_settings!: Table<{ key: string; value: unknown }, string>;
@@ -81,6 +85,11 @@ class LocalDB extends Dexie {
       demo_auth_users: 'id, &login',
       storage_objects: 'path',
       demo_settings: 'key',
+    });
+    // v0.3: teacher corrections and student disputes
+    this.version(2).stores({
+      pron_judgments: 'id, log_id, &[log_id+word_index]',
+      pron_disputes: 'id, log_id, status',
     });
   }
 }

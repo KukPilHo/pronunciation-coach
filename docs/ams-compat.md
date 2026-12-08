@@ -28,6 +28,8 @@
 | (없음) | `speaking_assessments(assessor='ai')` 요약 1행 | 학원관리 리포트가 그대로 읽을 수 있게 1~5점으로 환산 |
 | (통계로만 계산) | `skills` / `student_skill_stats` | 약한 소리를 `PR.PH.<IPA>` 스킬로 누적 (2단계, 서버에서) |
 | `comments` | `pron_comments` | |
+| (v0.3) 선생님 판정 수정 | `pron_judgments` | 엔진 결과는 그대로, 수정 반영 점수를 다시 계산 |
+| (v0.3) 학생 이의 제기 | `pron_disputes` | 선생님이 판정하면 자동으로 처리됨 |
 | `settings` | `pron_settings` | API 키는 DB가 아니라 서버 환경변수 |
 
 학년 값(`초1`~`고3`, `졸업`), 학생 상태(`active`/`paused`/`withdrawn`), ID(uuid), 시간(ISO 문자열), 날짜(`YYYY-MM-DD`)는 학원관리와 같다.
@@ -61,6 +63,8 @@ src/data/seed.ts       데모 학원·반·계정·샘플 원문
 | POST | `/speaking-logs/upload-url` → `POST /speaking-logs` (+ `pron` 필드) | `addAttempt` |
 | PUT | `/pron/attempts/{log_id}/result` | `saveAttemptResult` (분석은 브라우저, 결과만 서버에 저장) |
 | GET/POST/DELETE | `/pron/comments` | `listComments`, `addComment`, `deleteComment` |
+| PUT | `/pron/attempts/{log_id}/judgments/{word_index}` | `setJudgment` |
+| POST | `/pron/attempts/{log_id}/disputes` | `addDispute` |
 | GET/POST | `/students` (기존), `/classes` (기존) | `listStudents`, `listClasses` |
 | POST/PUT | `/students/{id}/account` (신규) | `createStudentAccount`, `resetStudentPassword` |
 | GET | `/me` (기존 + 학생 정보) | `getSession` |

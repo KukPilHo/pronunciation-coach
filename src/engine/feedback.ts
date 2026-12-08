@@ -1,107 +1,206 @@
-// Rule-based Korean coaching text (no LLM call, so it costs nothing).
-import { FINAL_CONSONANT_TIP, isVowel, tipFor } from './phonemes';
-import type { Feedback, FeedbackTip, PauseResult, Scores, WordResult } from './types';
-
-interface Input {
-  scores: Scores;
-  words: WordResult[];
-  pauses: PauseResult[];
-  rateRatio: number | null;
-}
+// Rule-based Korean coaching (no LLM call, so it costs nothing).
+// Research behind the rules (reports/해외 발음 코칭 서비스와 연구 동향.md):
+// - show only 1–2 confident issues per sentence: feedback that is mostly right
+//   helps as much as perfect feedback, mostly-wrong feedback does not help
+//   (Silpachai et al. 2024);
+// - rank by harm to intelligibility, not by how often a sound appears.
+import { coachEpenthesis, coachNasalization, coachSubstitution, omissionPriority, substitutionPriority } from './korean';
+import { DIMENSIONS, levelFor } from './levels';
+import { FINAL_CONSONANT_TIP, isVowel } from './phonemes';
+import type { Feedback, Issue, PauseResult, Priority, Scores, WordResult } from './types';
 
 const ORDINAL = ['첫', '두', '세', '네', '다섯', '여섯'];
 
-export function buildFeedback({ scores, words, pauses, rateRatio }: Input): Feedback {
-  const tips: FeedbackTip[] = [];
+interface Acc {
+  key: string;
+  kind: Issue['kind'];
+  priority: Priority;
+  title: string;
+  body: string;
+  words: Set<number>;
+  ipa?: string;
+  heard?: string;
+  severity: number;
+  confident: boolean;
+}
 
-  const omitted = words.filter((w) => w.errorType === 'omission');
-  if (omitted.length) {
-    tips.push({
-      title: '빠뜨린 단어',
-      body: '이 단어들이 잘 들리지 않았어요. 문장을 끝까지 또박또박 읽어 보세요.',
-      words: omitted.map((w) => w.text),
-    });
-  }
+/** Every issue in the sentence, most important first. */
+export function buildIssues(words: WordResult[], pauses: PauseResult[], rateRatio: number | null): Issue[] {
+  const acc = new Map<string, Acc>();
+  const add = (a: Omit<Acc, 'words' | 'confident'> & { word: number; confident: boolean }) => {
+    const cur = acc.get(a.key);
+    if (cur) {
+      cur.words.add(a.word);
+      cur.severity = Math.min(cur.severity, a.severity);
+      cur.confident ||= a.confident;
+      cur.priority = Math.min(cur.priority, a.priority) as Priority;
+      return;
+    }
+    const { word, ...rest } = a;
+    acc.set(a.key, { ...rest, words: new Set([word]) });
+  };
 
-  // Group flagged phonemes by the expected sound (and what was heard instead).
-  const groups = new Map<string, { ipa: string; heard?: string; words: Set<string>; count: number; final: number }>();
-  for (const w of words) {
-    if (w.errorType === 'omission') continue;
-    w.phonemes.forEach((p, i) => {
+  words.forEach((w, wi) => {
+    if (w.teacher === 'correct') return;
+    if (w.teacher === 'incorrect') {
+      add({
+        key: 'teacher',
+        kind: 'teacher',
+        priority: 1,
+        title: '선생님이 다시 연습하라고 표시한 단어',
+        body: '모범 발음을 듣고 이 단어만 몇 번 따라 해 보세요.',
+        word: wi,
+        severity: Math.min(w.score, 50),
+        confident: true,
+      });
+    }
+    if (w.errorType === 'omission') {
+      add({
+        key: 'word-omission',
+        kind: 'word-omission',
+        priority: 1,
+        title: '빠뜨린 단어',
+        body: '이 단어가 들리지 않았어요. 문장을 끝까지 한 단어씩 또박또박 읽어 보세요.',
+        word: wi,
+        severity: 0,
+        confident: !w.uncertain,
+      });
+      return;
+    }
+    w.phonemes.forEach((p, pi) => {
+      const next = w.phonemes[pi + 1]?.ipa;
+      const confident = !p.uncertain;
+      if (p.inserted) {
+        const c = coachEpenthesis(p.ipa, w.text);
+        add({ key: 'epenthesis', kind: 'epenthesis', priority: 1, ...c, word: wi, severity: Math.min(p.score, 60), confident });
+      }
       if (!p.issue) return;
-      const key = `${p.ipa}>${p.issue === 'substitution' ? p.heard : ''}`;
-      const g = groups.get(key) ?? { ipa: p.ipa, heard: p.issue === 'substitution' ? p.heard : undefined, words: new Set(), count: 0, final: 0 };
-      g.words.add(w.text);
-      g.count++;
-      if (i === w.phonemes.length - 1 && !isVowel(p.ipa) && p.issue === 'omission') g.final++;
-      groups.set(key, g);
+      if (p.pattern === 'nasalization' && p.heard) {
+        const c = coachNasalization(p.ipa, p.heard, w.text, words[wi + 1]?.text ?? '');
+        add({ key: `nasal:${p.ipa}>${p.heard}`, kind: 'nasalization', priority: 1, ...c, ipa: p.ipa, heard: p.heard, word: wi, severity: p.score, confident });
+        return;
+      }
+      const isFinal = pi === w.phonemes.length - 1;
+      if (p.issue === 'omission') {
+        if (isFinal && !isVowel(p.ipa)) {
+          add({
+            key: 'final-consonant',
+            kind: 'final-consonant',
+            priority: omissionPriority(p.ipa, true, next),
+            title: '단어 끝소리가 빠졌어요',
+            body: FINAL_CONSONANT_TIP,
+            ipa: p.ipa,
+            word: wi,
+            severity: p.score,
+            confident,
+          });
+        } else {
+          const c = coachSubstitution(p.ipa, undefined, next);
+          add({ key: `omit:${p.ipa}`, kind: 'omission', priority: omissionPriority(p.ipa, false, next), ...c, ipa: p.ipa, word: wi, severity: p.score, confident });
+        }
+        return;
+      }
+      const heard = p.issue === 'substitution' ? p.heard : undefined;
+      const c = coachSubstitution(p.ipa, heard, next);
+      add({
+        key: heard ? `sub:${p.ipa}>${heard}` : `unclear:${p.ipa}`,
+        kind: 'substitution',
+        priority: substitutionPriority(p.ipa, heard, next),
+        ...c,
+        ipa: p.ipa,
+        heard,
+        word: wi,
+        severity: p.score,
+        // An unclear sound with no clear alternative is never presented as certain.
+        confident: confident && !!heard,
+      });
     });
-  }
-  const ranked = [...groups.values()].sort((a, b) => b.count - a.count);
-  const finals = ranked.filter((g) => g.final > 0);
-  if (finals.length) {
-    tips.push({
-      title: '단어 끝소리',
-      body: FINAL_CONSONANT_TIP,
-      words: [...new Set(finals.flatMap((g) => [...g.words]))],
-    });
-  }
-  for (const g of ranked.filter((g) => g.final === 0).slice(0, 3)) {
-    const tip = tipFor(g.ipa, g.heard);
-    tips.push({ title: tip.label, body: tip.body, words: [...g.words] });
-  }
+    if (w.stress && !w.stress.ok) {
+      add({
+        key: 'stress',
+        kind: 'stress',
+        priority: 2,
+        title: '강세 위치',
+        body: `${w.text}: ${ORDINAL[w.stress.expected] ?? w.stress.expected + 1} 번째 음절을 더 세고 길게 읽어요.`,
+        word: wi,
+        severity: 60,
+        confident: true,
+      });
+    }
+  });
 
-  const stressMisses = words.filter((w) => w.stress && !w.stress.ok);
-  if (stressMisses.length) {
-    tips.push({
-      title: '강세 위치',
-      body: stressMisses
-        .map((w) => `${w.text}: ${ORDINAL[w.stress!.expected] ?? w.stress!.expected + 1} 번째 음절을 더 세고 길게`)
-        .join(' · '),
-      words: stressMisses.map((w) => w.text),
-    });
-  }
-
-  const hesitations = pauses.filter((p) => !p.expected);
+  const hesitations = pauses.filter((p) => !p.expected && words[p.afterWord]?.teacher !== 'correct');
   if (hesitations.length) {
-    tips.push({
-      title: '끊어 읽기',
-      body: '문장 중간에서 멈칫했어요. 쉼표나 마침표에서만 쉬고 나머지는 이어서 읽어 보세요.',
-      words: hesitations.map((p) => words[p.afterWord]?.text).filter(Boolean),
-    });
+    const longest = hesitations.reduce((a, p) => (p.duration > a.duration ? p : a));
+    const total = hesitations.reduce((a, p) => a + p.duration, 0);
+    hesitations.forEach((p) =>
+      add({
+        key: 'pause',
+        kind: 'pause',
+        priority: total >= 0.6 ? 2 : 3,
+        title: `${words[longest.afterWord]?.text ?? ''} 다음에 ${longest.duration.toFixed(1)}초 멈췄어요`,
+        body: '쉼표나 마침표에서만 짧게(0.3초 정도) 쉬고, 나머지는 이어서 읽어 보세요.',
+        word: p.afterWord,
+        severity: Math.max(0, 70 - total * 20),
+        confident: true,
+      }),
+    );
   }
   if (rateRatio !== null && rateRatio < 0.7) {
-    tips.push({
-      title: '읽는 속도',
-      body: `원어민 음원보다 많이 느려요 (약 ${Math.round(rateRatio * 100)}% 속도). 음원을 한 번 더 듣고 리듬을 따라가 보세요.`,
-      words: [],
+    add({
+      key: 'rate',
+      kind: 'pause',
+      priority: 3,
+      title: '읽는 속도가 느려요',
+      body: `원어민 음원의 약 ${Math.round(rateRatio * 100)}% 속도예요. 음원을 한 번 더 듣고 리듬을 따라가 보세요.`,
+      word: 0,
+      severity: Math.round(rateRatio * 100),
+      confident: true,
     });
   }
 
-  const s = scores.overall;
-  const summary =
-    s >= 90
-      ? '원어민 발음에 아주 가까워요.'
-      : s >= 80
-        ? '전체적으로 또렷하고 자연스러워요. 아래 한두 가지만 다듬어 보세요.'
-        : s >= 65
-          ? '뜻은 잘 전달돼요. 표시된 소리를 집중해서 다시 연습해 보세요.'
-          : s >= 45
-            ? '몇몇 단어가 알아듣기 어려웠어요. 느린 속도로 음원을 듣고 한 단어씩 따라 해 보세요.'
-            : '아직 많이 달라요. 음원을 0.7배속으로 듣고 짧게 끊어서 따라 해 보세요.';
+  return [...acc.values()]
+    .map((a) => ({
+      key: a.key,
+      kind: a.kind,
+      priority: a.priority,
+      title: a.title,
+      body: a.body,
+      words: [...a.words].sort((x, y) => x - y),
+      ipa: a.ipa,
+      heard: a.heard,
+      severity: a.severity,
+      uncertain: !a.confident,
+    }))
+    .sort((x, y) => Number(x.uncertain) - Number(y.uncertain) || x.priority - y.priority || x.severity - y.severity || y.words.length - x.words.length);
+}
+
+/** The 1–2 confident issues the student should fix first. */
+export function selectFocus(issues: Issue[], max = 2): string[] {
+  return issues
+    .filter((i) => !i.uncertain && i.key !== 'rate')
+    .slice(0, max)
+    .map((i) => i.key);
+}
+
+export function buildFeedback(scores: Scores, issues: Issue[], focus: string[], words: WordResult[]): Feedback {
+  const level = levelFor(scores.overall);
+  const focused = focus.map((k) => issues.find((i) => i.key === k)).filter((i): i is Issue => !!i);
+  const tips = focused.map((i) => ({ title: i.title, body: i.body, words: i.words.map((w) => words[w]?.text).filter(Boolean) }));
 
   const dims: [string, number | null][] = [
-    ['정확도', scores.accuracy],
-    ['유창성', scores.fluency],
-    ['완성도', scores.completeness],
-    ['강세·리듬', scores.prosody],
+    [DIMENSIONS.accuracy.label, scores.accuracy],
+    [DIMENSIONS.fluency.label, scores.fluency],
+    [DIMENSIONS.completeness.label, scores.completeness],
+    [DIMENSIONS.prosody.label, scores.prosody],
   ];
   const best = dims.filter((d): d is [string, number] => d[1] !== null).sort((a, b) => b[1] - a[1])[0];
-  const subjectParticle = (label: string) => {
-    const code = label.charCodeAt(label.length - 1);
-    return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? '이' : '가';
-  };
-  const praise = best && best[1] >= 75 ? `${best[0]}${subjectParticle(best[0])} 가장 좋았어요 (${best[1]}점).` : '';
+  const praise = best && best[1] >= 75 ? `${best[0]} 점수가 가장 좋았어요 (${best[1]}점).` : '';
 
-  return { summary, praise, tips: tips.slice(0, 5) };
+  const summary =
+    focused.length === 0
+      ? `${level.description} 먼저 고칠 소리가 보이지 않아요.`
+      : `${level.description} 아래 ${focused.length === 1 ? '한 가지' : '두 가지'}만 먼저 고쳐 보세요.`;
+
+  return { summary, praise, tips, others: issues.length - focused.length };
 }

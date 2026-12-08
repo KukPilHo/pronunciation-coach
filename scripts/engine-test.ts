@@ -21,7 +21,7 @@ const say = async (text: string, voice = 'af_heart') => {
   return resample(a.audio as Float32Array, a.sampling_rate, 16000);
 };
 
-const cases: { ref: string; spoken: string; voice?: string; label: string }[] = [
+const cases: { ref: string; spoken: string; voice?: string; label: string; noise?: number }[] = [
   { label: 'native, same voice', ref: 'There was once a young man called Perseus, whose mother was very beautiful.', spoken: 'There was once a young man called Perseus, whose mother was very beautiful.' },
   { label: 'native, male voice', voice: 'am_michael', ref: 'There was once a young man called Perseus, whose mother was very beautiful.', spoken: 'There was once a young man called Perseus, whose mother was very beautiful.' },
   { label: 'th->d, v->b', ref: 'There was once a young man called Perseus, whose mother was very beautiful.', spoken: 'Dare was once a young man called Perseus, whose mudder was berry beautiful.' },
@@ -30,24 +30,34 @@ const cases: { ref: string; spoken: string; voice?: string; label: string }[] = 
   { label: 'th->s, r->l, v->b', ref: 'I think the rice is very good.', spoken: 'I sink the lice is berry good.' },
   { label: 'f->p', ref: 'My father found five fish.', spoken: 'My pather pound pive pish.' },
   { label: 'totally different', ref: 'I think the rice is very good.', spoken: 'Where are you going tomorrow morning?' },
+  { label: 'native: big man', ref: 'The big man came home.', spoken: 'The big man came home.' },
+  { label: 'nasalization', ref: 'The big man came home.', spoken: 'The bing man came home.' },
+  { label: 'native: big cake', ref: 'He made a big cake with milk.', spoken: 'He made a big cake with milk.' },
+  { label: 'epenthesis', ref: 'He made a big cake with milk.', spoken: 'He made a biggu cakeu with milkeu.' },
+  { label: 'native: woman wool', ref: 'The woman had soft wool.', spoken: 'The woman had soft wool.' },
+  { label: 'w-drop', ref: 'The woman had soft wool.', spoken: 'The ooman had soft ool.' },
+  { label: 'native: girl bird', ref: 'The girl saw a bird.', spoken: 'The girl saw a bird.' },
+  { label: 'r-vowel', ref: 'The girl saw a bird.', spoken: 'The gull saw a bud.' },
+  { label: 'native + heavy noise', ref: 'I think the rice is very good.', spoken: 'I sink the lice is berry good.', noise: 0.08 },
 ];
 
 const profiles = new Map<string, any>();
 for (const c of cases) {
   if (!profiles.has(c.ref)) profiles.set(c.ref, await profileLocal(await say(c.ref), c.ref));
   const audio = await say(c.spoken, c.voice);
+  if (c.noise) for (let i = 0; i < audio.length; i++) audio[i] += (Math.random() * 2 - 1) * c.noise;
   const t0 = Date.now();
   const r = await assessLocal(audio, c.ref, profiles.get(c.ref));
   console.log(`\n## ${c.label}  (${Date.now() - t0}ms)\n   spoken: ${c.spoken}`);
-  console.log('   scores', JSON.stringify(r.scores), 'rate', r.speechRate, 'ratio', r.rateRatio);
+  console.log('   scores', JSON.stringify(r.scores), 'quality', r.quality?.level, r.quality?.snrDb, 'retry', r.retry ? 'Y' : '-');
   console.log(
     '   words ',
     r.words
-      .map((w) => `${w.text}:${w.score}${w.errorType === 'none' ? '' : w.errorType === 'omission' ? '(OMIT)' : '(X)'}${w.stress && !w.stress.ok ? '(STRESS)' : ''}`)
+      .map((w) => `${w.text}:${w.score}${w.errorType === 'none' ? '' : w.errorType === 'omission' ? '(OMIT)' : '(X)'}${w.uncertain ? '(?)' : ''}`)
       .join(' '),
   );
-  const flagged = r.words.flatMap((w) => w.phonemes.filter((p) => p.issue).map((p) => `${w.text}[${p.ipa}${p.heard ? '→' + p.heard : ''} ${p.score} ${p.issue}]`));
-  console.log('   flagged', flagged.join(' ') || '-');
+  console.log('   issues', (r.issues ?? []).map((i) => `${r.focus?.includes(i.key) ? '★' : ''}P${i.priority}${i.uncertain ? '?' : ''} ${i.key}[${i.words.map((w) => r.words[w].text).join(',')}]`).join(' | ') || '-');
+  const ins = r.words.flatMap((w) => w.phonemes.filter((p) => p.inserted).map((p) => `${w.text}[${p.ipa}+${p.inserted} ${p.insertedP}]`));
+  if (ins.length) console.log('   inserted', ins.join(' '));
   if (process.env.DETAIL) for (const w of r.words) console.log('      ', w.text.padEnd(10), w.phonemes.map((p) => `${p.ipa}:${p.p}${p.alt ? `(${p.alt} ${p.altP})` : ''}`).join('  '));
-  console.log('   feedback', r.feedback.summary, '|', r.feedback.praise, '|', r.feedback.tips.map((t) => `${t.title}(${t.words.join(',')})`).join(' / '));
 }

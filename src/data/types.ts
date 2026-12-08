@@ -224,6 +224,32 @@ export interface PronComment {
   created_by: string | null;
 }
 
+/** Teacher correction of one word in one recording (recomputes that recording's scores). */
+export interface PronJudgment {
+  id: string;
+  academy_id: string;
+  log_id: string;
+  word_index: number;
+  verdict: 'correct' | 'incorrect';
+  created_at: Timestamp;
+  created_by: string | null;
+}
+
+/** A student saying "this judgment looks wrong". */
+export interface PronDispute {
+  id: string;
+  academy_id: string;
+  log_id: string;
+  student_id: string;
+  /** null = about the whole recording */
+  word_index: number | null;
+  note: string;
+  status: 'open' | 'resolved';
+  created_at: Timestamp;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+}
+
 export interface PronSettings {
   academy_id: string;
   engine: EngineId;
@@ -259,12 +285,18 @@ export interface Assignment extends PronAssignment {
   student_ids: string[];
 }
 
-/** GET /pron/assignments/{id}/attempts — speaking_logs ⨝ pron_attempts. */
+/**
+ * GET /pron/assignments/{id}/attempts — speaking_logs ⨝ pron_attempts.
+ * `result` already has teacher corrections applied; `engine_result` is the untouched engine output.
+ */
 export interface Attempt extends PronAttemptRow {
   class_id: string | null;
   audio_path: string;
   duration_sec: number;
   recorded_at: Timestamp;
+  engine_result: AssessmentResult | null;
+  judgments: Pick<PronJudgment, 'word_index' | 'verdict'>[];
+  disputes: PronDispute[];
 }
 
 /** Engine/voice choice. azure_* stay in the browser for the demo only; on the server they are env vars. */

@@ -7,7 +7,7 @@ import { ModelBanner } from '../../components/ModelBanner';
 import { AnalysisError, PronunciationReport, ScoredSentence } from '../../components/Result';
 import { Button, Card, cx, scoreTone } from '../../components/ui';
 import { useSentenceAudio, useStorageBlob } from '../../data/hooks';
-import { addAttempt, assignmentSentences, getAssignment, getSettings, getStorageBlob, listAttempts, listComments, saveAttemptResult } from '../../data/repo';
+import { addAttempt, addDispute, assignmentSentences, getAssignment, getSettings, getStorageBlob, listAttempts, listComments, saveAttemptResult } from '../../data/repo';
 import type { Attempt, PronSentence as Sentence } from '../../data/types';
 import { assess } from '../../engine/client';
 import { useRecorder } from '../../lib/audio';
@@ -180,6 +180,8 @@ export function Practice({ assignmentId }: { assignmentId: string }) {
           nativeBlob={nativeBlob}
           studentBlob={studentBlob}
           reference={sentence.reference}
+          onDispute={shown ? (wi) => void addDispute(shown.log_id, wi) : undefined}
+          disputedWords={(shown?.disputes ?? []).filter((d) => d.status === 'open' && d.word_index !== null).map((d) => d.word_index!)}
         />
         {showKo && sentence.translation && <p className="mt-3 text-sm text-slate-500">{sentence.translation}</p>}
 

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CheckCircle2, ChevronRight, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { PlayButton } from '../../components/Audio';
+import { priorityChipClass } from '../../components/Priority';
+import { DIMENSIONS } from '../../engine/levels';
 import { PronunciationReport, ScoredSentence } from '../../components/Result';
 import { Badge, Button, Card, cx, EmptyState, inputClass, ProgressBar, scoreTone } from '../../components/ui';
 import {
@@ -15,10 +17,10 @@ import {
   listAttemptsForAssignment,
   listComments,
   listStudents,
+  setJudgment,
 } from '../../data/repo';
 import { useSentenceAudio, useStorageBlob } from '../../data/hooks';
 import type { Attempt, PronComment as Comment, PronSentence as Sentence } from '../../data/types';
-import { readable } from '../../engine/phonemes';
 import { navigate } from '../../lib/router';
 import { averageScore, bestBySentence, weakSounds, type WeakSound } from '../../lib/stats';
 import { formatDate, formatDateTime } from '../../lib/text';
@@ -28,9 +30,16 @@ function WeakChips({ sounds }: { sounds: WeakSound[] }) {
   return (
     <div className="flex flex-wrap gap-1">
       {sounds.map((w) => (
-        <span key={`${w.ipa}${w.heard}`} className="text-xs font-semibold rounded-full border border-rose-200 bg-rose-50 text-rose-700 px-2 py-0.5 whitespace-nowrap" title={w.words.join(', ')}>
-          {w.ipa}
-          {w.heard && <span className="font-medium"> → {w.heard}</span>} <span className="font-medium text-rose-400">×{w.count}</span>
+        <span key={w.key} className={cx('text-xs font-semibold rounded-full border px-2 py-0.5 whitespace-nowrap', priorityChipClass(w.priority))} title={`${w.title} · ${w.words.join(', ')}`}>
+          {w.ipa ? (
+            <>
+              {w.ipa}
+              {w.heard && <span className="font-medium"> → {w.heard}</span>}
+            </>
+          ) : (
+            w.title
+          )}{' '}
+          <span className="font-medium opacity-70">×{w.count}</span>
         </span>
       ))}
     </div>
@@ -87,12 +96,36 @@ function Overview({ assignmentId }: { assignmentId: string }) {
           };
         }),
     );
-    return { a, total: sentences.length, rows, classWeak: weakSounds(attempts, 6) };
+    // "이번 주 들어볼 녹음": student disputes first, then unreliable analyses, then the lowest scores.
+    const order = new Map(sentences.map((x) => [x.id, x.ord]));
+    const nameOf = new Map(students.map((x) => [x.id, x.name]));
+    const latest = new Map<string, Attempt>();
+    for (const at of attempts) latest.set(`${at.student_id}:${at.sentence_id}`, at);
+    const candidates = [...latest.values()]
+      .filter((at) => at.result)
+      .map((at) => {
+        const open = at.disputes.filter((d) => d.status === 'open').length;
+        const unsure = at.result!.words.filter((w) => w.uncertain && !w.teacher).length;
+        const poor = at.result!.quality?.level === 'poor';
+        const reason = open
+          ? `학생 확인 요청 ${open}건`
+          : poor
+            ? '녹음 상태가 나빠 분석이 불확실'
+            : unsure >= 2
+              ? `확실하지 않은 단어 ${unsure}개`
+              : `점수 ${at.result!.scores.overall}점`;
+        const rank = open ? 0 : poor || unsure >= 2 ? 1 : 2;
+        return { at, reason, rank, name: nameOf.get(at.student_id) ?? '', ord: order.get(at.sentence_id) ?? 0 };
+      })
+      .sort((x, y) => x.rank - y.rank || x.at.result!.scores.overall - y.at.result!.scores.overall)
+      .filter((c) => c.rank < 2 || c.at.result!.scores.overall < 80)
+      .slice(0, 3);
+    return { a, total: sentences.length, rows, classWeak: weakSounds(attempts, 6), listen: candidates };
   }, [assignmentId]);
 
   if (data === undefined) return <p className="text-sm text-slate-500">불러오는 중…</p>;
   if (!data) return <p className="text-sm text-slate-500">과제를 찾을 수 없습니다.</p>;
-  const { a, total, rows, classWeak } = data;
+  const { a, total, rows, classWeak, listen } = data;
   const scored = rows.filter((r) => r.avg !== null);
   const classAvg = scored.length ? Math.round(scored.reduce((x, r) => x + r.avg!, 0) / scored.length) : null;
 
@@ -117,14 +150,37 @@ function Overview({ assignmentId }: { assignmentId: string }) {
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs font-semibold text-slate-500">반 평균 점수</p>
+          <p className="text-xs font-semibold text-slate-500">반 평균 전달력</p>
           <p className={cx('text-2xl font-extrabold mt-1', scoreTone(classAvg).text)}>{classAvg ?? '–'}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs font-semibold text-slate-500 mb-1.5">반 전체가 자주 놓치는 소리</p>
+          <p className="text-xs font-semibold text-slate-500 mb-1.5">반 전체 먼저 고칠 소리 <span className="font-medium text-slate-400">(영향 큰 순)</span></p>
           <WeakChips sounds={classWeak} />
         </Card>
       </div>
+
+      <Card className="p-4">
+        <p className="font-bold text-slate-900">이번에 들어볼 녹음 {listen.length ? `${listen.length}개` : ''}</p>
+        <p className="text-xs text-slate-500 mb-2">학생 확인 요청, 분석이 불확실한 녹음, 점수가 낮은 녹음 순으로 골랐어요. 판정을 고치면 점수가 다시 계산돼요.</p>
+        {listen.length === 0 ? (
+          <p className="text-sm text-slate-400">지금은 따로 들어볼 녹음이 없어요.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {listen.map((c) => (
+              <div key={c.at.log_id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <span className="font-semibold text-slate-800">{c.name}</span>
+                  <span className="ml-1.5 text-xs text-slate-500">문장 {c.ord}</span>
+                  <span className={cx('ml-2 text-xs font-semibold', c.rank === 0 ? 'text-sky-700' : c.rank === 1 ? 'text-amber-700' : 'text-rose-700')}>{c.reason}</span>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => navigate(`/t/results/${a.id}/${c.at.student_id}`)}>
+                  들어보기 <ChevronRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -223,7 +279,14 @@ function SentenceResult({ sentence, attempts, comments, assignmentId, studentId 
             nativeBlob={nativeBlob}
             studentBlob={studentBlob}
             reference={sentence.reference}
+            onJudge={shown?.result ? (wi, verdict) => void setJudgment(shown.log_id, wi, verdict) : undefined}
+            disputedWords={(shown?.disputes ?? []).filter((d) => d.status === 'open' && d.word_index !== null).map((d) => d.word_index!)}
           />
+          {shown && shown.disputes.some((d) => d.status === 'open') && (
+            <p className="mt-2 text-xs font-semibold text-sky-700">
+              학생이 판정 확인을 요청했어요. 단어를 눌러 "맞게 읽음" 또는 "다시 연습"으로 정해 주세요.
+            </p>
+          )}
         </div>
         <div className="flex flex-col gap-1.5 shrink-0">
           <PlayButton blob={nativeBlob} size="sm" label="원어민" />
@@ -300,11 +363,11 @@ function StudentDetail({ assignmentId, studentId }: { assignmentId: string; stud
 
       <div className="grid gap-3 sm:grid-cols-5">
         {[
-          ['종합 평균', avg],
-          ['정확도', dims[0]],
-          ['유창성', dims[1]],
-          ['완성도', dims[2]],
-          ['강세·리듬', dims[3]],
+          [`${DIMENSIONS.overall.label} 평균`, avg],
+          [DIMENSIONS.accuracy.label, dims[0]],
+          [DIMENSIONS.fluency.label, dims[1]],
+          [DIMENSIONS.completeness.label, dims[2]],
+          [DIMENSIONS.prosody.label, dims[3]],
         ].map(([label, v]) => (
           <Card key={label as string} className="p-3">
             <p className="text-xs font-semibold text-slate-500">{label}</p>
@@ -315,11 +378,11 @@ function StudentDetail({ assignmentId, studentId }: { assignmentId: string; stud
 
       <Card className="p-4 space-y-3">
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-1.5">자주 놓치는 소리</p>
+          <p className="text-xs font-semibold text-slate-500 mb-1.5">먼저 고칠 소리 <span className="font-medium text-slate-400">(알아듣기에 영향 큰 순)</span></p>
           <div className="flex flex-wrap gap-2">
             {weakSounds(attempts, 6).map((w) => (
-              <span key={`${w.ipa}${w.heard}`} className="text-sm rounded-xl border border-rose-200 bg-rose-50 text-rose-800 px-2.5 py-1">
-                <strong>{w.ipa}</strong> ({readable(w.ipa)}){w.heard && ` → ${w.heard}`} · {w.count}회 <span className="text-rose-500">{w.words.join(', ')}</span>
+              <span key={w.key} className={cx('text-sm rounded-xl border px-2.5 py-1', priorityChipClass(w.priority))}>
+                <strong>{w.priority}단계</strong> {w.title} · {w.count}문장 <span className="opacity-70">{w.words.join(', ')}</span>
               </span>
             ))}
             {weakSounds(attempts, 1).length === 0 && (

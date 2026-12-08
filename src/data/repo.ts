@@ -2,6 +2,7 @@
 // academy-system API call (docs/ams-compat.md §4); in stage 2 the bodies
 // become apiRequest() calls and nothing else changes.
 // Stage 1 (now): everything is stored in this browser via ./local/db.
+import { applyJudgments } from '../engine/judgments';
 import type { AssessmentResult, EngineId, ReferenceProfile } from '../engine/types';
 import { splitSentences } from '../lib/text';
 import { db } from './local/db';
@@ -17,6 +18,8 @@ import {
   type PronAssignment,
   type PronAttemptRow,
   type PronComment,
+  type PronDispute,
+  type PronJudgment,
   type PronSentence,
   type PronText,
   type Session,
@@ -179,11 +182,14 @@ export async function deleteStudent(id: string) {
   const tables = [
     db.students, db.class_members, db.student_accounts, db.demo_auth_users, db.speaking_logs,
     db.speaking_assessments, db.pron_attempts, db.pron_comments, db.pron_assignment_students, db.storage_objects,
+    db.pron_judgments, db.pron_disputes,
   ];
   await db.transaction('rw', tables, async () => {
     const logs = await db.speaking_logs.where('student_id').equals(id).toArray();
     await db.storage_objects.bulkDelete(logs.map((l) => l.audio_path).filter((p): p is string => !!p));
     await db.speaking_assessments.where('log_id').anyOf(logs.map((l) => l.id)).delete();
+    await db.pron_judgments.where('log_id').anyOf(logs.map((l) => l.id)).delete();
+    await db.pron_disputes.filter((d) => d.student_id === id).delete();
     await db.speaking_logs.where('student_id').equals(id).delete();
     await db.pron_attempts.where('student_id').equals(id).delete();
     await db.pron_comments.filter((c) => c.student_id === id).delete();
@@ -254,6 +260,8 @@ async function deleteAssignmentData(assignment_id: string) {
   const logs = await db.speaking_logs.bulkGet(logIds);
   await db.storage_objects.bulkDelete(logs.map((l) => l?.audio_path).filter((p): p is string => !!p));
   await db.speaking_assessments.where('log_id').anyOf(logIds).delete();
+  await db.pron_judgments.where('log_id').anyOf(logIds).delete();
+  await db.pron_disputes.where('log_id').anyOf(logIds).delete();
   await db.speaking_logs.bulkDelete(logIds);
   await db.pron_attempts.where('assignment_id').equals(assignment_id).delete();
   await db.pron_comments.filter((c) => c.assignment_id === assignment_id).delete();
@@ -264,6 +272,7 @@ async function deleteAssignmentData(assignment_id: string) {
 const ALL_PRON_TABLES = () => [
   db.pron_texts, db.pron_sentences, db.pron_audio_assets, db.pron_assignments, db.pron_assignment_students,
   db.pron_attempts, db.pron_comments, db.speaking_logs, db.speaking_assessments, db.storage_objects,
+  db.pron_judgments, db.pron_disputes,
 ];
 
 export async function deleteText(id: string) {
@@ -447,12 +456,28 @@ export async function assignmentSentences(a: PronAssignment): Promise<PronSenten
 
 // ───────────── attempts (speaking_logs + pron_attempts; every recording is kept)
 async function joinAttempts(rows: PronAttemptRow[]): Promise<Attempt[]> {
-  const logs = await db.speaking_logs.bulkGet(rows.map((r) => r.log_id));
+  const ids = rows.map((r) => r.log_id);
+  const [logs, judgments, disputes] = await Promise.all([
+    db.speaking_logs.bulkGet(ids),
+    db.pron_judgments.where('log_id').anyOf(ids).toArray(),
+    db.pron_disputes.where('log_id').anyOf(ids).toArray(),
+  ]);
   return rows
     .map((r, i) => {
       const log = logs[i];
       if (!log) return null;
-      return { ...r, class_id: log.class_id, audio_path: log.audio_path ?? '', duration_sec: Number(log.duration_sec ?? 0), recorded_at: log.recorded_at };
+      const js = judgments.filter((j) => j.log_id === r.log_id).map((j) => ({ word_index: j.word_index, verdict: j.verdict }));
+      return {
+        ...r,
+        result: r.result && js.length ? applyJudgments(r.result, js) : r.result,
+        engine_result: r.result,
+        judgments: js,
+        disputes: disputes.filter((d) => d.log_id === r.log_id).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        class_id: log.class_id,
+        audio_path: log.audio_path ?? '',
+        duration_sec: Number(log.duration_sec ?? 0),
+        recorded_at: log.recorded_at,
+      };
     })
     .filter((a): a is Attempt => !!a)
     .sort((a, b) => a.recorded_at.localeCompare(b.recorded_at));
@@ -509,7 +534,16 @@ export async function addAttempt(input: {
     await db.speaking_logs.add(log);
     await db.pron_attempts.add(row);
   });
-  return { ...row, class_id: log.class_id, audio_path, duration_sec: log.duration_sec ?? 0, recorded_at: t };
+  return {
+    ...row,
+    engine_result: null,
+    judgments: [],
+    disputes: [],
+    class_id: log.class_id,
+    audio_path,
+    duration_sec: log.duration_sec ?? 0,
+    recorded_at: t,
+  };
 }
 
 /** 0–100 → the academy system's 1–5 rubric. */
@@ -522,6 +556,43 @@ export function toRubric(score: number | null): number | null {
  * PUT /pron/attempts/{log_id}/result — analysis runs in the browser; only the
  * result is stored. Also writes the 1–5 summary row the academy system reads.
  */
+/** Writes the score columns and the 1–5 summary row the academy system reads. */
+async function writeScores(log_id: string, effective: AssessmentResult, assessor: 'ai' | 'teacher') {
+  const s = effective.scores;
+  await db.pron_attempts.update(log_id, {
+    overall: s.overall,
+    accuracy: s.accuracy,
+    fluency: s.fluency,
+    completeness: s.completeness,
+    prosody: s.prosody,
+  });
+  const log = await db.speaking_logs.get(log_id);
+  await db.speaking_assessments.where('log_id').equals(log_id).delete();
+  const summary: SpeakingAssessment = {
+    id: uid(),
+    log_id,
+    academy_id: log?.academy_id ?? '',
+    fluency: toRubric(s.fluency),
+    pronunciation: toRubric(s.accuracy),
+    grammar: null,
+    vocabulary: null,
+    feedback: effective.feedback.summary,
+    // Only confident issues go to the academy system's reports.
+    errors: (effective.issues ?? [])
+      .filter((i) => !i.uncertain)
+      .map((i) => ({
+        type: i.kind,
+        span: i.words.map((w) => effective.words[w]?.text).filter(Boolean).join(' '),
+        suggestion: `P${i.priority} ${i.title}`,
+      })),
+    assessor,
+    model: effective.engineVersion,
+    created_at: now(),
+    created_by: actor?.user_id ?? null,
+  };
+  await db.speaking_assessments.add(summary);
+}
+
 export async function saveAttemptResult(log_id: string, result: AssessmentResult | null, error?: string) {
   const t = now();
   await db.transaction('rw', db.pron_attempts, db.speaking_logs, db.speaking_assessments, async () => {
@@ -529,45 +600,71 @@ export async function saveAttemptResult(log_id: string, result: AssessmentResult
       await db.pron_attempts.update(log_id, { status: 'failed', error: error ?? '분석에 실패했어요.', analyzed_at: t });
       return;
     }
-    const s = result.scores;
-    await db.pron_attempts.update(log_id, {
-      status: 'done',
-      overall: s.overall,
-      accuracy: s.accuracy,
-      fluency: s.fluency,
-      completeness: s.completeness,
-      prosody: s.prosody,
-      result,
-      error: null,
-      analyzed_at: t,
-    });
+    await db.pron_attempts.update(log_id, { status: 'done', result, error: null, analyzed_at: t });
     await db.speaking_logs.update(log_id, {
       stt_model: result.engineVersion,
       transcript: result.words.filter((w) => w.errorType !== 'omission').map((w) => w.text).join(' '),
     });
-    const log = await db.speaking_logs.get(log_id);
-    await db.speaking_assessments.where('log_id').equals(log_id).delete();
-    const summary: SpeakingAssessment = {
-      id: uid(),
-      log_id,
-      academy_id: log?.academy_id ?? '',
-      fluency: toRubric(s.fluency),
-      pronunciation: toRubric(s.accuracy),
-      grammar: null,
-      vocabulary: null,
-      feedback: result.feedback.summary,
-      errors: result.words.flatMap((w) =>
-        w.phonemes
-          .filter((p) => p.issue)
-          .map((p) => ({ type: 'phoneme', span: w.text, suggestion: p.ipa + (p.heard ? ` (heard ${p.heard})` : '') })),
-      ),
-      assessor: 'ai',
-      model: result.engineVersion,
-      created_at: t,
-      created_by: actor?.user_id ?? null,
-    };
-    await db.speaking_assessments.add(summary);
+    await writeScores(log_id, result, 'ai');
   });
+}
+
+// ───────────── teacher corrections & student disputes
+/**
+ * PUT /pron/attempts/{log_id}/judgments/{word_index} — verdict null removes the correction.
+ * Recomputes the recording's scores and resolves open disputes about that word.
+ */
+export async function setJudgment(log_id: string, word_index: number, verdict: 'correct' | 'incorrect' | null) {
+  const { academy_id, user_id } = who();
+  const t = now();
+  await db.transaction('rw', [db.pron_judgments, db.pron_attempts, db.speaking_logs, db.speaking_assessments, db.pron_disputes], async () => {
+    const existing = await db.pron_judgments.where('[log_id+word_index]').equals([log_id, word_index]).first();
+    if (existing) await db.pron_judgments.delete(existing.id);
+    if (verdict) {
+      const row: PronJudgment = { id: uid(), academy_id, log_id, word_index, verdict, created_at: t, created_by: user_id };
+      await db.pron_judgments.add(row);
+    }
+    const attempt = await db.pron_attempts.get(log_id);
+    if (attempt?.result) {
+      const js = (await db.pron_judgments.where('log_id').equals(log_id).toArray()).map((j) => ({ word_index: j.word_index, verdict: j.verdict }));
+      await writeScores(log_id, applyJudgments(attempt.result, js), js.length ? 'teacher' : 'ai');
+    }
+    await db.pron_disputes
+      .where('log_id')
+      .equals(log_id)
+      .filter((d) => d.status === 'open' && (d.word_index === word_index || d.word_index === null))
+      .modify({ status: 'resolved', resolved_at: t, resolved_by: user_id });
+  });
+}
+
+/** POST /pron/attempts/{log_id}/disputes — a student flags a judgment as wrong. */
+export async function addDispute(log_id: string, word_index: number | null, note = '') {
+  const { academy_id } = who();
+  const attempt = await db.pron_attempts.get(log_id);
+  if (!attempt) return;
+  const dup = await db.pron_disputes
+    .where('log_id')
+    .equals(log_id)
+    .filter((d) => d.status === 'open' && d.word_index === word_index)
+    .first();
+  if (dup) return;
+  const row: PronDispute = {
+    id: uid(),
+    academy_id,
+    log_id,
+    student_id: attempt.student_id,
+    word_index,
+    note,
+    status: 'open',
+    created_at: now(),
+    resolved_at: null,
+    resolved_by: null,
+  };
+  await db.pron_disputes.add(row);
+}
+
+export async function resolveDispute(id: string) {
+  await db.pron_disputes.update(id, { status: 'resolved', resolved_at: now(), resolved_by: actor?.user_id ?? null });
 }
 
 export async function listAttempts(assignment_id: string, student_id: string): Promise<Attempt[]> {

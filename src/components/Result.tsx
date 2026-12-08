@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  Check,
+  Flag,
+  HelpCircle,
+  Mic,
+  RotateCcw,
+  X,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -12,8 +18,10 @@ import {
   ThumbsUp,
   Volume2,
 } from 'lucide-react';
-import { readable, tipFor } from '../engine/phonemes';
-import type { AssessmentResult, FeedbackTip, ReferenceProfile, WordResult } from '../engine/types';
+import { DIMENSIONS, DISCLAIMER, levelFor } from '../engine/levels';
+import { readable } from '../engine/phonemes';
+import type { AssessmentResult, Issue, ReferenceProfile, WordResult } from '../engine/types';
+import { PriorityBadge } from './Priority';
 import { playBlobSegment, playStandaloneWord, speakWord, stopActiveSegment, wordClipBounds } from '../lib/waveform';
 import { cx, ScoreRing, scoreTone } from './ui';
 import { WaveformCompare } from './WaveformCompare';
@@ -28,48 +36,20 @@ function fixKoreanParticle(text: string): string {
   });
 }
 
+const LEVEL_STYLE = {
+  good: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', accent: 'from-emerald-50/60 via-white to-white' },
+  mid: { badge: 'bg-amber-50 text-amber-800 border-amber-200', accent: 'from-amber-50/50 via-white to-white' },
+  low: { badge: 'bg-rose-50 text-rose-700 border-rose-200', accent: 'from-rose-50/50 via-white to-white' },
+};
+
 function gradeInfo(score: number) {
-  if (score >= 90) {
-    return {
-      grade: 'A+',
-      label: '원어민 근접',
-      badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      accent: 'from-emerald-50/70 via-white to-white',
-    };
-  }
-  if (score >= 80) {
-    return {
-      grade: 'A',
-      label: '우수',
-      badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      accent: 'from-emerald-50/50 via-white to-white',
-    };
-  }
-  if (score >= 65) {
-    return {
-      grade: 'B',
-      label: '양호 · 부분 교정',
-      badge: 'bg-amber-50 text-amber-800 border-amber-200',
-      accent: 'from-amber-50/50 via-white to-white',
-    };
-  }
-  if (score >= 45) {
-    return {
-      grade: 'C',
-      label: '집중 연습 필요',
-      badge: 'bg-orange-50 text-orange-800 border-orange-200',
-      accent: 'from-orange-50/50 via-white to-white',
-    };
-  }
-  return {
-    grade: 'D',
-    label: '기초 교정 필요',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    accent: 'from-rose-50/50 via-white to-white',
-  };
+  const level = levelFor(score);
+  return { grade: level.grade, label: level.label, ...LEVEL_STYLE[level.tone] };
 }
 
 function wordClass(w: WordResult, selected: boolean) {
+  if (w.teacher === 'correct') return cx('bg-emerald-50 text-emerald-700', selected && 'ring-2 ring-indigo-400');
+  if (w.uncertain) return cx('bg-white text-amber-700 border border-dashed border-amber-400', selected && 'ring-2 ring-indigo-400');
   if (w.errorType === 'omission') {
     return cx('bg-slate-100 text-slate-400 line-through decoration-slate-400', selected && 'ring-2 ring-slate-400');
   }
@@ -153,6 +133,9 @@ export function ScoredSentence({
   nativeBlob,
   studentBlob,
   reference,
+  onJudge,
+  onDispute,
+  disputedWords = [],
 }: {
   text: string;
   result: AssessmentResult | null;
@@ -160,6 +143,11 @@ export function ScoredSentence({
   nativeBlob?: Blob | null;
   studentBlob?: Blob | null;
   reference?: ReferenceProfile | null;
+  /** Teacher: correct the engine's judgment of a word (null = undo). */
+  onJudge?: (wordIndex: number, verdict: 'correct' | 'incorrect' | null) => void;
+  /** Student: "this judgment looks wrong". */
+  onDispute?: (wordIndex: number) => void;
+  disputedWords?: number[];
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => setSelected(null), [result]);
@@ -186,7 +174,11 @@ export function ScoredSentence({
           title={`${w.score}점 · /${wordIpa(w)}/`}
         >
           {m[0]}
-          {w.stress && !w.stress.ok && <sup className="ml-0.5 text-[10px] font-bold text-violet-600">강세</sup>}
+          {w.stress && !w.stress.ok && !w.teacher && <sup className="ml-0.5 text-[10px] font-bold text-violet-600">강세</sup>}
+          {w.uncertain && !w.teacher && <sup className="ml-0.5 text-[10px] font-bold text-amber-600">?</sup>}
+          {w.teacher === 'correct' && <sup className="ml-0.5 text-[10px] font-bold text-emerald-600">✓선생님</sup>}
+          {w.teacher === 'incorrect' && <sup className="ml-0.5 text-[10px] font-bold text-rose-600">선생님</sup>}
+          {disputedWords.includes(i) && <sup className="ml-0.5 text-[10px] font-bold text-sky-600">확인 요청</sup>}
         </button>,
       );
       cursor = start + m[0].length;
@@ -207,9 +199,23 @@ export function ScoredSentence({
     <div>
       <p className={cx(textSize, 'text-slate-800')}>{parts}</p>
       {sel && selected !== null ? (
-        <WordDetail word={sel} wordIndex={selected} result={result} nativeBlob={nativeBlob} studentBlob={studentBlob} reference={reference} />
+        <WordDetail
+          word={sel}
+          wordIndex={selected}
+          result={result}
+          nativeBlob={nativeBlob}
+          studentBlob={studentBlob}
+          reference={reference}
+          onJudge={onJudge}
+          onDispute={onDispute}
+          disputed={disputedWords.includes(selected)}
+        />
       ) : (
-        <p className="mt-2 text-xs text-slate-400">단어를 누르면 모범 발음 기호와 소리별 점수를 바로 확인할 수 있어요.</p>
+        <p className="mt-2 text-xs text-slate-400">
+          단어를 누르면 소리별 점수를 볼 수 있어요.
+          {onJudge && ' 판정이 틀렸으면 단어를 눌러 고칠 수 있어요.'}
+          {result.words.some((w) => w.uncertain) && ' 점선 단어는 확실하지 않아 점수에 넣지 않았어요.'}
+        </p>
       )}
     </div>
   );
@@ -222,6 +228,9 @@ function WordDetail({
   nativeBlob,
   studentBlob,
   reference,
+  onJudge,
+  onDispute,
+  disputed,
 }: {
   word: WordResult;
   wordIndex: number;
@@ -229,9 +238,11 @@ function WordDetail({
   nativeBlob?: Blob | null;
   studentBlob?: Blob | null;
   reference?: ReferenceProfile | null;
+  onJudge?: (wordIndex: number, verdict: 'correct' | 'incorrect' | null) => void;
+  onDispute?: (wordIndex: number) => void;
+  disputed?: boolean;
 }) {
-  const worst = [...word.phonemes].filter((p) => p.issue).sort((a, b) => a.score - b.score)[0];
-  const tip = worst ? tipFor(worst.ipa, worst.issue === 'substitution' ? worst.heard : undefined) : null;
+  const issue = (result.issues ?? []).find((i) => i.words.includes(wordIndex) && i.kind !== 'pause');
   const canPlayMine = !!studentBlob && word.errorType !== 'omission' && word.end > word.start;
 
   return (
@@ -244,6 +255,16 @@ function WordDetail({
             {word.score}점
           </span>
           {word.errorType === 'omission' && <span className="text-xs font-semibold text-slate-500">들리지 않았어요</span>}
+          {word.uncertain && !word.teacher && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
+              <HelpCircle className="w-3 h-3" /> 확실하지 않음 · 점수 제외
+            </span>
+          )}
+          {word.teacher && (
+            <span className={cx('text-xs font-semibold rounded-full px-2 py-0.5 border', word.teacher === 'correct' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200')}>
+              선생님 판정: {word.teacher === 'correct' ? '맞게 읽음' : '다시 연습'}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -293,15 +314,56 @@ function WordDetail({
               <div className={cx('text-[10px] font-bold mt-0.5 tabular-nums', tone.text)}>{p.score}</div>
               {p.issue === 'substitution' && p.heard && <div className="text-[10px] font-bold text-rose-600">→ {p.heard}</div>}
               {p.issue === 'omission' && <div className="text-[10px] font-bold text-slate-500">빠짐</div>}
+              {p.inserted && <div className="text-[10px] font-bold text-rose-600">+모음</div>}
+              {p.uncertain && <div className="text-[10px] font-bold text-amber-600">?</div>}
             </div>
           );
         })}
       </div>
 
-      {tip && (
-        <p className="text-xs sm:text-sm text-slate-700 bg-indigo-50/60 border border-indigo-100 rounded-lg px-3 py-2">
-          <span className="font-bold text-indigo-800">{tip.label}</span> · {tip.body}
-        </p>
+      {issue && !word.teacher && (
+        <div className="text-xs sm:text-sm text-slate-700 bg-indigo-50/60 border border-indigo-100 rounded-lg px-3 py-2 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-bold text-indigo-800">{issue.title}</span>
+            <PriorityBadge priority={issue.priority} />
+            {issue.uncertain && <span className="text-[11px] font-semibold text-amber-700">확실하지 않음</span>}
+          </div>
+          <p>{issue.body}</p>
+        </div>
+      )}
+
+      {onJudge && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200">
+          <span className="text-xs font-semibold text-slate-500 mr-1">선생님 판정</span>
+          <button
+            type="button"
+            onClick={() => onJudge(wordIndex, word.teacher === 'correct' ? null : 'correct')}
+            className={cx('inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold', word.teacher === 'correct' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50')}
+          >
+            <Check className="w-3.5 h-3.5" /> 맞게 읽음
+          </button>
+          <button
+            type="button"
+            onClick={() => onJudge(wordIndex, word.teacher === 'incorrect' ? null : 'incorrect')}
+            className={cx('inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold', word.teacher === 'incorrect' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50')}
+          >
+            <X className="w-3.5 h-3.5" /> 다시 연습
+          </button>
+          {word.teacher && <span className="text-[11px] text-slate-400">한 번 더 누르면 취소돼요. 점수가 다시 계산돼요.</span>}
+        </div>
+      )}
+      {onDispute && !word.teacher && (
+        <div className="pt-1 border-t border-slate-200">
+          {disputed ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700">
+              <Flag className="w-3.5 h-3.5" /> 선생님께 확인을 요청했어요
+            </span>
+          ) : (
+            <button type="button" onClick={() => onDispute(wordIndex)} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800">
+              <Flag className="w-3.5 h-3.5" /> 이 판정이 이상해요 (선생님께 확인 요청)
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -394,27 +456,27 @@ export function ScoreSummary({
 
   const metrics = [
     {
-      label: '정확도',
-      en: 'Accuracy',
+      label: DIMENSIONS.accuracy.label,
+      en: DIMENSIONS.accuracy.en,
       value: s.accuracy,
-      caption: totalWords ? `${goodWords}/${totalWords} 단어 정확` : '음소 정확도',
+      caption: totalWords ? `${goodWords}/${totalWords} 단어 또렷함` : '소리 정확도',
     },
     {
-      label: '유창성',
-      en: 'Fluency',
+      label: DIMENSIONS.fluency.label,
+      en: DIMENSIONS.fluency.en,
       value: s.fluency,
       caption: hesitationCount === 0 ? '끊김 없이 자연스러움' : `중간 멈춤 ${hesitationCount}회`,
     },
     {
-      label: '완성도',
-      en: 'Completeness',
+      label: DIMENSIONS.completeness.label,
+      en: DIMENSIONS.completeness.en,
       value: s.completeness,
       caption: omittedCount === 0 ? `${spokenWords}/${totalWords} 단어 모두 발화` : `빠뜨린 단어 ${omittedCount}개`,
     },
     {
-      label: '강세·리듬',
-      en: 'Prosody',
-      note: '베타',
+      label: DIMENSIONS.prosody.label,
+      en: DIMENSIONS.prosody.en,
+      note: DIMENSIONS.prosody.note,
       value: s.prosody,
       caption: stressMissCount === 0 ? '강세·리듬 안정적' : `강세 주의 ${stressMissCount}단어`,
     },
@@ -424,11 +486,12 @@ export function ScoreSummary({
 
   return (
     <div className="space-y-4">
+      <QualityNotice result={result} />
       {/* Executive Diagnostic Header */}
       <div className={cx('rounded-2xl border border-slate-200/90 bg-gradient-to-r p-4', g.accent)}>
         <div className={cx('flex gap-4', compact ? 'items-center' : 'flex-col sm:flex-row sm:items-center')}>
           <div className="flex items-center gap-4">
-            <ScoreRing score={s.overall} size={compact ? 74 : 96} label="종합" />
+            <ScoreRing score={s.overall} size={compact ? 74 : 96} label={DIMENSIONS.overall.label} />
             <div className="sm:hidden">
               <span className={cx('inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border', g.badge)}>
                 <Award className="w-3.5 h-3.5" /> {g.grade} · {g.label}
@@ -441,9 +504,9 @@ export function ScoreSummary({
               <span className={cx('inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border', g.badge)}>
                 <Award className="w-3.5 h-3.5" /> {g.grade} · {g.label}
               </span>
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">AI Pronunciation Report</span>
             </div>
             <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{result.feedback.summary}</p>
+            <p className="text-[11px] text-slate-400">{DISCLAIMER}</p>
             {praiseText && (
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/70 rounded-lg px-2.5 py-1">
                 <ThumbsUp className="w-3.5 h-3.5 shrink-0" /> {praiseText}
@@ -589,8 +652,8 @@ function ModelPronunciationSection({
           {displayed.map(({ w, idx }) => {
             const displayScore = w.errorType === 'mispronunciation' ? Math.min(w.score, 79) : w.score;
             const tone = scoreTone(displayScore);
-            const worst = [...w.phonemes].filter((p) => p.issue).sort((a, b) => a.score - b.score)[0];
-            const tip = worst ? tipFor(worst.ipa, worst.issue === 'substitution' ? worst.heard : undefined) : null;
+            const wordIssue = (result.issues ?? []).find((i) => i.words.includes(idx) && i.kind !== 'pause');
+            const tip = wordIssue && !w.teacher ? { label: wordIssue.title, body: wordIssue.body } : null;
             const canPlayMine = !!studentBlob && w.errorType !== 'omission' && w.end > w.start;
 
             return (
@@ -697,44 +760,40 @@ function ModelPronunciationSection({
   );
 }
 
-function tipCategory(t: FeedbackTip) {
-  if (t.title.includes('빠뜨린')) {
-    return {
-      tag: '완성도',
-      border: 'border-l-rose-500 border-rose-200/80',
-      bg: 'bg-rose-50/40',
-      tagClass: 'bg-rose-100 text-rose-800',
-      iconColor: 'text-rose-600',
-    };
-  }
-  if (t.title.includes('강세')) {
-    return {
-      tag: '강세·리듬',
-      border: 'border-l-violet-500 border-violet-200/80',
-      bg: 'bg-violet-50/40',
-      tagClass: 'bg-violet-100 text-violet-800',
-      iconColor: 'text-violet-600',
-    };
-  }
-  if (t.title.includes('끊어') || t.title.includes('속도')) {
-    return {
-      tag: '유창성',
-      border: 'border-l-sky-500 border-sky-200/80',
-      bg: 'bg-sky-50/40',
-      tagClass: 'bg-sky-100 text-sky-800',
-      iconColor: 'text-sky-600',
-    };
-  }
-  return {
-    tag: '음소 교정',
-    border: 'border-l-amber-500 border-amber-200/80',
-    bg: 'bg-amber-50/40',
-    tagClass: 'bg-amber-100 text-amber-800',
-    iconColor: 'text-amber-600',
-  };
+/** Poor recording / low score: ask for another take before anything else. */
+export function QualityNotice({ result }: { result: AssessmentResult }) {
+  const q = result.quality;
+  if (!result.retry && !(q && q.level === 'fair')) return null;
+  const poor = !!result.retry;
+  return (
+    <div className={cx('flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm', poor ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-800')}>
+      {q && q.level !== 'good' ? <Mic className="w-4 h-4 shrink-0 mt-0.5" /> : <RotateCcw className="w-4 h-4 shrink-0 mt-0.5" />}
+      <div>
+        <p className="font-semibold">{result.retry ?? q?.warnings[0]}</p>
+        {poor && q && q.level !== 'good' && <p className="text-xs mt-0.5">녹음 상태가 좋지 않을 때는 모든 지적을 "확실하지 않음"으로 표시해요.</p>}
+      </div>
+    </div>
+  );
 }
 
-/** Prioritized coaching tips with category tags and interactive word playback pills. */
+function legacyIssues(result: AssessmentResult): { focus: Issue[]; rest: Issue[] } {
+  // Results saved before v0.3 have tips but no ranked issues.
+  const focus = result.feedback.tips.slice(0, 2).map(
+    (t, i): Issue => ({
+      key: `tip${i}`,
+      kind: 'substitution',
+      priority: 2,
+      title: t.title,
+      body: t.body,
+      words: t.words.map((w) => result.words.findIndex((x) => x.text === w)).filter((x) => x >= 0),
+      severity: 0,
+      uncertain: false,
+    }),
+  );
+  return { focus, rest: [] };
+}
+
+/** The 1–2 things to fix first, then everything else folded away. */
 export function FeedbackList({
   result,
   nativeBlob,
@@ -748,59 +807,104 @@ export function FeedbackList({
   reference?: ReferenceProfile | null;
   onSelectWord?: (idx: number) => void;
 }) {
-  const f = result.feedback;
-  if (f.tips.length === 0) return null;
+  const [showRest, setShowRest] = useState(false);
+  const { focus, rest } = useMemo(() => {
+    if (!result.issues) return legacyIssues(result);
+    const keys = result.focus ?? [];
+    return {
+      focus: keys.map((k) => result.issues!.find((i) => i.key === k)).filter((i): i is Issue => !!i),
+      rest: result.issues.filter((i) => !keys.includes(i.key)),
+    };
+  }, [result]);
 
-  const playNamedWord = (wordText: string) => {
-    const idx = result.words.findIndex((w) => w.text.toLowerCase() === wordText.toLowerCase());
-    if (idx < 0) return;
+  const playWord = (idx: number) => {
     onSelectWord?.(idx);
     const w = result.words[idx];
-    if (studentBlob && w.errorType !== 'omission' && w.end > w.start) {
-      playStudentWord(idx, result, studentBlob);
-    } else {
-      playNativeWord(idx, w.text, nativeBlob, reference);
-    }
+    if (!w) return;
+    if (studentBlob && w.errorType !== 'omission' && w.end > w.start) playStudentWord(idx, result, studentBlob);
+    else playNativeWord(idx, w.text, nativeBlob, reference);
   };
+
+  const wordPills = (i: Issue) =>
+    i.words.slice(0, 6).map((wi) => (
+      <span key={wi} className="inline-flex items-center gap-0.5">
+        <button
+          type="button"
+          onClick={() => playNativeWord(wi, result.words[wi]?.text ?? '', nativeBlob, reference)}
+          className="inline-flex items-center gap-1 rounded-l-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 px-2 py-0.5 text-xs font-semibold text-slate-700"
+          title="모범 발음 듣기"
+        >
+          <Volume2 className="w-3 h-3 opacity-60" />
+          {result.words[wi]?.text}
+        </button>
+        {studentBlob && result.words[wi] && result.words[wi].errorType !== 'omission' && (
+          <button
+            type="button"
+            onClick={() => playWord(wi)}
+            className="rounded-r-md bg-slate-800 text-white px-1.5 py-0.5 text-[11px] font-semibold hover:bg-slate-900"
+            title="내 발음 듣기"
+          >
+            나
+          </button>
+        )}
+      </span>
+    ));
+
+  if (focus.length === 0 && rest.length === 0) {
+    return (
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+        <CheckCircle2 className="w-4 h-4" /> 이번 문장에서 먼저 고칠 소리가 없어요.
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-          <Sparkles className="w-4 h-4 text-indigo-600" /> 맞춤 교정 포인트
+          <Sparkles className="w-4 h-4 text-indigo-600" /> 이번 문장에서 먼저 고칠 {focus.length ? `${focus.length}가지` : '것'}
         </h4>
-        <span className="text-[11px] text-slate-400">우선순위 높은 항목부터 표시됩니다</span>
+        <span className="text-[11px] text-slate-400">알아듣기에 영향이 큰 것부터</span>
       </div>
 
+      {focus.length === 0 && <p className="text-sm text-slate-500">확실하게 짚을 만한 문제는 없어요. 아래 참고 항목만 확인해 보세요.</p>}
+
       <div className="space-y-2">
-        {f.tips.map((t, i) => {
-          const cat = tipCategory(t);
-          return (
-            <div key={i} className={cx('rounded-xl border border-l-4 px-3.5 py-3 flex gap-3', cat.bg, cat.border)}>
-              <Lightbulb className={cx('w-4 h-4 shrink-0 mt-0.5', cat.iconColor)} />
-              <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={cx('text-[10px] font-bold px-1.5 py-0.5 rounded-md', cat.tagClass)}>{cat.tag}</span>
-                  <span className="text-sm font-bold text-slate-900">{t.title}</span>
-                  {t.words.map((word) => (
-                    <button
-                      key={word}
-                      type="button"
-                      onClick={() => playNamedWord(word)}
-                      className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 px-2 py-0.5 text-xs font-semibold text-slate-700 transition-colors"
-                      title={`${word} 발음 들어보기`}
-                    >
-                      <Volume2 className="w-3 h-3 opacity-60" />
-                      {word}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{t.body}</p>
+        {focus.map((i) => (
+          <div key={i.key} className={cx('rounded-xl border px-3.5 py-3 flex gap-3', i.priority === 1 ? 'border-rose-200 bg-rose-50/40' : 'border-amber-200 bg-amber-50/40')}>
+            <Lightbulb className={cx('w-4 h-4 shrink-0 mt-0.5', i.priority === 1 ? 'text-rose-600' : 'text-amber-600')} />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-bold text-slate-900">{i.title}</span>
+                <PriorityBadge priority={i.priority} />
               </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{i.body}</p>
+              {i.words.length > 0 && i.key !== 'rate' && <div className="flex flex-wrap gap-1.5">{wordPills(i)}</div>}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
+
+      {rest.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setShowRest((v) => !v)} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800">
+            {showRest ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            다른 참고 항목 {rest.length}개 {showRest ? '접기' : '보기'}
+          </button>
+          {showRest && (
+            <ul className="mt-2 space-y-1.5">
+              {rest.map((i) => (
+                <li key={i.key} className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                  <PriorityBadge priority={i.priority} short />
+                  {i.uncertain && <span className="font-semibold text-amber-700">확실하지 않음</span>}
+                  <span className="font-semibold text-slate-800">{i.title}</span>
+                  <span className="text-slate-400">{i.words.map((w) => result.words[w]?.text).filter(Boolean).join(', ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
