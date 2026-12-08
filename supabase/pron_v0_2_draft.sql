@@ -199,6 +199,23 @@ create table pron_disputes (
 );
 create index pron_disputes_open on pron_disputes (academy_id) where status = 'open';
 
+-- v0.4 시범 평가: 선생님이 엔진 결과를 보지 않고 매긴 판단 (점수는 바꾸지 않음)
+create table pron_ratings (
+  id               uuid primary key default gen_random_uuid(),
+  academy_id       uuid not null references academies(id) on delete cascade,
+  log_id           uuid not null references pron_attempts(log_id) on delete cascade,
+  rater_id         uuid not null references auth.users(id),
+  intelligibility  smallint check (intelligibility between 1 and 5),   -- null = 평가 불가
+  word_marks       jsonb not null default '[]',   -- [{word_index, kind: sound|extra|missing|stress|null}]
+  unusable         boolean not null default false,
+  note             text not null default '',
+  seconds          integer,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  unique (log_id, rater_id),
+  check (unusable or intelligibility is not null)
+);
+
 -- ───────────────────────────────────────────────────────────────
 -- F. 학원별 설정 (API 키는 여기에 두지 않는다. 서버 환경변수)
 -- ───────────────────────────────────────────────────────────────
@@ -259,6 +276,10 @@ create policy pron_judgments_read on pron_judgments for select to authenticated
 alter table pron_disputes enable row level security;
 create policy pron_disputes_read on pron_disputes for select to authenticated
   using (can_view_student(student_id) or is_self_student(student_id));
+
+alter table pron_ratings enable row level security;
+create policy pron_ratings_read on pron_ratings for select to authenticated
+  using (app_role(academy_id) in ('admin', 'teacher'));
 
 alter table pron_settings enable row level security;
 create policy pron_settings_read on pron_settings for select to authenticated

@@ -26,7 +26,7 @@ import { playBlobSegment, playStandaloneWord, speakWord, stopActiveSegment, word
 import { cx, ScoreRing, scoreTone } from './ui';
 import { WaveformCompare } from './WaveformCompare';
 
-const WORD_RE = /[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g;
+export const WORD_RE = /[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g;
 
 function fixKoreanParticle(text: string): string {
   return text.replace(/([가-힣])이\(가\)/g, (_, ch: string) => {

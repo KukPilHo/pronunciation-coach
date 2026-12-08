@@ -30,6 +30,7 @@
 | `comments` | `pron_comments` | |
 | (v0.3) 선생님 판정 수정 | `pron_judgments` | 엔진 결과는 그대로, 수정 반영 점수를 다시 계산 |
 | (v0.3) 학생 이의 제기 | `pron_disputes` | 선생님이 판정하면 자동으로 처리됨 |
+| (v0.4) 시범 평가 채점 | `pron_ratings` | 선생님이 엔진 결과를 보지 않고 매긴 1~5 + 틀린 단어. 점수는 바꾸지 않고 엔진과 비교에만 씀 (`docs/pilot-protocol.md`) |
 | `settings` | `pron_settings` | API 키는 DB가 아니라 서버 환경변수 |
 
 학년 값(`초1`~`고3`, `졸업`), 학생 상태(`active`/`paused`/`withdrawn`), ID(uuid), 시간(ISO 문자열), 날짜(`YYYY-MM-DD`)는 학원관리와 같다.
@@ -65,6 +66,8 @@ src/data/seed.ts       데모 학원·반·계정·샘플 원문
 | GET/POST/DELETE | `/pron/comments` | `listComments`, `addComment`, `deleteComment` |
 | PUT | `/pron/attempts/{log_id}/judgments/{word_index}` | `setJudgment` |
 | POST | `/pron/attempts/{log_id}/disputes` | `addDispute` |
+| GET · PUT/DELETE | `/pron/ratings` · `/pron/attempts/{log_id}/ratings/me` | `listRatings`, `saveRating`, `deleteMyRating` |
+| GET/POST | `/staff` (학원관리 직원 초대) | `listStaff`, `createStaff` (데모는 바로 생성) |
 | GET/POST | `/students` (기존), `/classes` (기존) | `listStudents`, `listClasses` |
 | POST/PUT | `/students/{id}/account` (신규) | `createStudentAccount`, `resetStudentPassword` |
 | GET | `/me` (기존 + 학생 정보) | `getSession` |

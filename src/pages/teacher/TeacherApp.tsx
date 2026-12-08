@@ -1,7 +1,8 @@
-import { BarChart3, BookOpen, ClipboardList, Settings as SettingsIcon, Users } from 'lucide-react';
+import { BarChart3, BookOpen, ClipboardList, FlaskConical, Settings as SettingsIcon, Users } from 'lucide-react';
 import { Shell, type Tab } from '../../components/Shell';
 import { useRoute } from '../../lib/router';
 import { Assignments } from './Assignments';
+import { Pilot } from './Pilot';
 import { Results } from './Results';
 import { Settings } from './Settings';
 import { Students } from './Students';
@@ -13,6 +14,7 @@ const TABS: Tab[] = [
   { path: '/t/assignments', label: '과제', icon: <ClipboardList className="w-4 h-4" /> },
   { path: '/t/results', label: '결과', icon: <BarChart3 className="w-4 h-4" /> },
   { path: '/t/students', label: '학생', icon: <Users className="w-4 h-4" /> },
+  { path: '/t/pilot', label: '시범 평가', icon: <FlaskConical className="w-4 h-4" /> },
   { path: '/t/settings', label: '설정', icon: <SettingsIcon className="w-4 h-4" /> },
 ];
 
@@ -25,6 +27,7 @@ export function TeacherApp() {
       {section === 'assignments' && <Assignments />}
       {section === 'results' && <Results assignmentId={route[2]} studentId={route[3]} />}
       {section === 'students' && <Students />}
+      {section === 'pilot' && <Pilot sub={route[2]} logId={route[3]} />}
       {section === 'settings' && <Settings />}
     </Shell>
   );

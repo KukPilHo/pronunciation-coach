@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { clearSession, getSession, login as repoLogin } from './data/repo';
-import { prepareSampleAudio } from './data/prepare';
+import { preparePilotAudio, prepareSampleAudio } from './data/prepare';
 import { ensureSeed } from './data/seed';
 import type { Session } from './data/types';
 
@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (id && !session) localStorage.removeItem(KEY);
       setUser(session);
       setReady(true);
-      if (session) void prepareSampleAudio();
+      if (session) void prepareSampleAudio().then(preparePilotAudio);
     })();
   }, []);
 
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session) return false;
     localStorage.setItem(KEY, session.user_id);
     setUser(session);
-    void prepareSampleAudio();
+    void prepareSampleAudio().then(preparePilotAudio);
     return true;
   }, []);
   const logout = useCallback(() => {

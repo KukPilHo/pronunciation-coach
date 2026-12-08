@@ -1,0 +1,1117 @@
+{
+  "version": 1,
+  "provider": "kokoro",
+  "voice": "af_heart",
+  "items": [
+    {
+      "order": 1,
+      "text": "I have a very big van.",
+      "file": "01.wav",
+      "durationSec": 2.1,
+      "reference": {
+        "speechRate": 5.147058823529411,
+        "durationSec": 2.1,
+        "words": [
+          {
+            "duration": 0.08955223880597014,
+            "observedStress": null,
+            "start": 0.34,
+            "end": 0.36
+          },
+          {
+            "duration": 0.11940298507462684,
+            "observedStress": null,
+            "start": 0.46,
+            "end": 0.62
+          },
+          {
+            "duration": 0.08955223880597014,
+            "observedStress": null,
+            "start": 0.62,
+            "end": 0.64
+          },
+          {
+            "duration": 0.23880597014925375,
+            "observedStress": 0,
+            "start": 0.74,
+            "end": 0.96
+          },
+          {
+            "duration": 0.16417910447761191,
+            "observedStress": null,
+            "start": 1.06,
+            "end": 1.22
+          },
+          {
+            "duration": 0.29850746268656725,
+            "observedStress": null,
+            "start": 1.28,
+            "end": 1.6
+          }
+        ]
+      }
+    },
+    {
+      "order": 2,
+      "text": "Five funny fish swim fast.",
+      "file": "02.wav",
+      "durationSec": 2.3,
+      "reference": {
+        "speechRate": 3.7037037037037033,
+        "durationSec": 2.3,
+        "words": [
+          {
+            "duration": 0.17499999999999996,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.56
+          },
+          {
+            "duration": 0.15,
+            "observedStress": 0,
+            "start": 0.6,
+            "end": 0.76
+          },
+          {
+            "duration": 0.13750000000000004,
+            "observedStress": null,
+            "start": 0.84,
+            "end": 1
+          },
+          {
+            "duration": 0.21250000000000005,
+            "observedStress": null,
+            "start": 1.06,
+            "end": 1.3
+          },
+          {
+            "duration": 0.325,
+            "observedStress": null,
+            "start": 1.4,
+            "end": 1.84
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "text": "Lily and Rory run along the river.",
+      "file": "03.wav",
+      "durationSec": 2.775,
+      "reference": {
+        "speechRate": 5.789473684210526,
+        "durationSec": 2.775,
+        "words": [
+          {
+            "duration": 0.1595744680851064,
+            "observedStress": 1,
+            "start": 0.36,
+            "end": 0.54
+          },
+          {
+            "duration": 0.06382978723404253,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.74
+          },
+          {
+            "duration": 0.2978723404255319,
+            "observedStress": 0,
+            "start": 0.78,
+            "end": 1.06
+          },
+          {
+            "duration": 0.10638297872340421,
+            "observedStress": null,
+            "start": 1.34,
+            "end": 1.52
+          },
+          {
+            "duration": 0.1702127659574468,
+            "observedStress": 1,
+            "start": 1.54,
+            "end": 1.8
+          },
+          {
+            "duration": 0.053191489361702045,
+            "observedStress": null,
+            "start": 1.86,
+            "end": 1.9
+          },
+          {
+            "duration": 0.14893617021276606,
+            "observedStress": 0,
+            "start": 1.96,
+            "end": 2.16
+          }
+        ]
+      }
+    },
+    {
+      "order": 4,
+      "text": "The girl saw her first bird.",
+      "file": "04.wav",
+      "durationSec": 2.1,
+      "reference": {
+        "speechRate": 4.225352112676057,
+        "durationSec": 2.1,
+        "words": [
+          {
+            "duration": 0.07142857142857145,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.36
+          },
+          {
+            "duration": 0.1857142857142857,
+            "observedStress": null,
+            "start": 0.4,
+            "end": 0.6
+          },
+          {
+            "duration": 0.1285714285714285,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.76
+          },
+          {
+            "duration": 0.1,
+            "observedStress": null,
+            "start": 0.84,
+            "end": 0.9
+          },
+          {
+            "duration": 0.2285714285714286,
+            "observedStress": null,
+            "start": 0.98,
+            "end": 1.24
+          },
+          {
+            "duration": 0.2857142857142858,
+            "observedStress": null,
+            "start": 1.3,
+            "end": 1.62
+          }
+        ]
+      }
+    },
+    {
+      "order": 5,
+      "text": "The woman would like a wool hat.",
+      "file": "05.wav",
+      "durationSec": 2.2,
+      "reference": {
+        "speechRate": 5.2631578947368425,
+        "durationSec": 2.2,
+        "words": [
+          {
+            "duration": 0.07999999999999999,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.36
+          },
+          {
+            "duration": 0.19999999999999996,
+            "observedStress": 0,
+            "start": 0.44,
+            "end": 0.7
+          },
+          {
+            "duration": 0.09333333333333332,
+            "observedStress": null,
+            "start": 0.74,
+            "end": 0.86
+          },
+          {
+            "duration": 0.13333333333333336,
+            "observedStress": null,
+            "start": 0.88,
+            "end": 1.06
+          },
+          {
+            "duration": 0.0799999999999999,
+            "observedStress": null,
+            "start": 1.08,
+            "end": 1.1
+          },
+          {
+            "duration": 0.14666666666666664,
+            "observedStress": null,
+            "start": 1.2,
+            "end": 1.36
+          },
+          {
+            "duration": 0.2666666666666667,
+            "observedStress": null,
+            "start": 1.42,
+            "end": 1.74
+          }
+        ]
+      }
+    },
+    {
+      "order": 6,
+      "text": "I like milk and cake.",
+      "file": "06.wav",
+      "durationSec": 1.9,
+      "reference": {
+        "speechRate": 4.310344827586207,
+        "durationSec": 1.9,
+        "words": [
+          {
+            "duration": 0.1228070175438596,
+            "observedStress": null,
+            "start": 0.34,
+            "end": 0.36
+          },
+          {
+            "duration": 0.22807017543859648,
+            "observedStress": null,
+            "start": 0.48,
+            "end": 0.66
+          },
+          {
+            "duration": 0.17543859649122812,
+            "observedStress": null,
+            "start": 0.74,
+            "end": 0.92
+          },
+          {
+            "duration": 0.12280701754385964,
+            "observedStress": null,
+            "start": 0.94,
+            "end": 1.04
+          },
+          {
+            "duration": 0.35087719298245623,
+            "observedStress": null,
+            "start": 1.08,
+            "end": 1.4
+          }
+        ]
+      }
+    },
+    {
+      "order": 7,
+      "text": "Stop now and pick me up.",
+      "file": "07.wav",
+      "durationSec": 2.05,
+      "reference": {
+        "speechRate": 4.3478260869565215,
+        "durationSec": 2.05,
+        "words": [
+          {
+            "duration": 0.23529411764705882,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.58
+          },
+          {
+            "duration": 0.22058823529411767,
+            "observedStress": null,
+            "start": 0.62,
+            "end": 0.68
+          },
+          {
+            "duration": 0.10294117647058824,
+            "observedStress": null,
+            "start": 0.92,
+            "end": 1.02
+          },
+          {
+            "duration": 0.14705882352941171,
+            "observedStress": null,
+            "start": 1.06,
+            "end": 1.22
+          },
+          {
+            "duration": 0.10294117647058831,
+            "observedStress": null,
+            "start": 1.26,
+            "end": 1.32
+          },
+          {
+            "duration": 0.19117647058823528,
+            "observedStress": null,
+            "start": 1.4,
+            "end": 1.58
+          }
+        ]
+      }
+    },
+    {
+      "order": 8,
+      "text": "Thank you for these three things.",
+      "file": "08.wav",
+      "durationSec": 2.15,
+      "reference": {
+        "speechRate": 4.225352112676057,
+        "durationSec": 2.15,
+        "words": [
+          {
+            "duration": 0.17142857142857146,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.54
+          },
+          {
+            "duration": 0.1,
+            "observedStress": null,
+            "start": 0.56,
+            "end": 0.62
+          },
+          {
+            "duration": 0.09999999999999992,
+            "observedStress": null,
+            "start": 0.7,
+            "end": 0.78
+          },
+          {
+            "duration": 0.17142857142857149,
+            "observedStress": null,
+            "start": 0.84,
+            "end": 1.02
+          },
+          {
+            "duration": 0.1714285714285714,
+            "observedStress": null,
+            "start": 1.08,
+            "end": 1.2
+          },
+          {
+            "duration": 0.2857142857142858,
+            "observedStress": null,
+            "start": 1.32,
+            "end": 1.64
+          }
+        ]
+      }
+    },
+    {
+      "order": 9,
+      "text": "The bad dog sat on the bed.",
+      "file": "09.wav",
+      "durationSec": 2.2,
+      "reference": {
+        "speechRate": 4.72972972972973,
+        "durationSec": 2.2,
+        "words": [
+          {
+            "duration": 0.06849315068493149,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.36
+          },
+          {
+            "duration": 0.17808219178082196,
+            "observedStress": null,
+            "start": 0.42,
+            "end": 0.64
+          },
+          {
+            "duration": 0.21917808219178078,
+            "observedStress": null,
+            "start": 0.68,
+            "end": 0.94
+          },
+          {
+            "duration": 0.1643835616438356,
+            "observedStress": null,
+            "start": 1,
+            "end": 1.22
+          },
+          {
+            "duration": 0.05479452054794526,
+            "observedStress": null,
+            "start": 1.24,
+            "end": 1.32
+          },
+          {
+            "duration": 0.08219178082191773,
+            "observedStress": null,
+            "start": 1.32,
+            "end": 1.38
+          },
+          {
+            "duration": 0.2328767123287672,
+            "observedStress": null,
+            "start": 1.44,
+            "end": 1.7
+          }
+        ]
+      }
+    },
+    {
+      "order": 10,
+      "text": "The zebra is at the zoo.",
+      "file": "10.wav",
+      "durationSec": 2,
+      "reference": {
+        "speechRate": 6.140350877192982,
+        "durationSec": 2,
+        "words": [
+          {
+            "duration": 0.125,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.36
+          },
+          {
+            "duration": 0.39285714285714285,
+            "observedStress": 1,
+            "start": 0.44,
+            "end": 0.74
+          },
+          {
+            "duration": 0.10714285714285712,
+            "observedStress": null,
+            "start": 0.88,
+            "end": 0.98
+          },
+          {
+            "duration": 0.10714285714285723,
+            "observedStress": null,
+            "start": 1,
+            "end": 1.12
+          },
+          {
+            "duration": 0.08928571428571416,
+            "observedStress": null,
+            "start": 1.12,
+            "end": 1.16
+          },
+          {
+            "duration": 0.17857142857142871,
+            "observedStress": null,
+            "start": 1.22,
+            "end": 1.34
+          }
+        ]
+      }
+    },
+    {
+      "order": 11,
+      "text": "Her brother works at a big bank near the river.",
+      "file": "11.wav",
+      "durationSec": 2.825,
+      "reference": {
+        "speechRate": 6.0606060606060606,
+        "durationSec": 2.825,
+        "words": [
+          {
+            "duration": 0.08163265306122447,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.38
+          },
+          {
+            "duration": 0.13265306122448978,
+            "observedStress": 1,
+            "start": 0.48,
+            "end": 0.68
+          },
+          {
+            "duration": 0.14285714285714285,
+            "observedStress": null,
+            "start": 0.74,
+            "end": 0.98
+          },
+          {
+            "duration": 0.040816326530612276,
+            "observedStress": null,
+            "start": 1.02,
+            "end": 1.08
+          },
+          {
+            "duration": 0.061224489795918303,
+            "observedStress": null,
+            "start": 1.1,
+            "end": 1.12
+          },
+          {
+            "duration": 0.11224489795918365,
+            "observedStress": null,
+            "start": 1.22,
+            "end": 1.38
+          },
+          {
+            "duration": 0.163265306122449,
+            "observedStress": null,
+            "start": 1.44,
+            "end": 1.68
+          },
+          {
+            "duration": 0.07142857142857148,
+            "observedStress": null,
+            "start": 1.76,
+            "end": 1.82
+          },
+          {
+            "duration": 0.05102040816326523,
+            "observedStress": null,
+            "start": 1.9,
+            "end": 1.96
+          },
+          {
+            "duration": 0.14285714285714296,
+            "observedStress": 0,
+            "start": 2,
+            "end": 2.2
+          }
+        ]
+      }
+    },
+    {
+      "order": 12,
+      "text": "We walked through the woods with Will.",
+      "file": "12.wav",
+      "durationSec": 2.225,
+      "reference": {
+        "speechRate": 4.666666666666667,
+        "durationSec": 2.225,
+        "words": [
+          {
+            "duration": 0.08108108108108107,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.38
+          },
+          {
+            "duration": 0.2162162162162162,
+            "observedStress": null,
+            "start": 0.44,
+            "end": 0.68
+          },
+          {
+            "duration": 0.09459459459459459,
+            "observedStress": null,
+            "start": 0.76,
+            "end": 0.84
+          },
+          {
+            "duration": 0.06756756756756754,
+            "observedStress": null,
+            "start": 0.9,
+            "end": 0.96
+          },
+          {
+            "duration": 0.18918918918918917,
+            "observedStress": null,
+            "start": 1,
+            "end": 1.24
+          },
+          {
+            "duration": 0.12162162162162156,
+            "observedStress": null,
+            "start": 1.28,
+            "end": 1.4
+          },
+          {
+            "duration": 0.22972972972972974,
+            "observedStress": null,
+            "start": 1.46,
+            "end": 1.72
+          }
+        ]
+      }
+    },
+    {
+      "order": 13,
+      "text": "Please read the letter slowly and clearly.",
+      "file": "13.wav",
+      "durationSec": 2.75,
+      "reference": {
+        "speechRate": 5.1020408163265305,
+        "durationSec": 2.75,
+        "words": [
+          {
+            "duration": 0.18556701030927833,
+            "observedStress": null,
+            "start": 0.28,
+            "end": 0.56
+          },
+          {
+            "duration": 0.08247422680412372,
+            "observedStress": null,
+            "start": 0.64,
+            "end": 0.78
+          },
+          {
+            "duration": 0.041237113402061834,
+            "observedStress": null,
+            "start": 0.8,
+            "end": 0.84
+          },
+          {
+            "duration": 0.13402061855670108,
+            "observedStress": 1,
+            "start": 0.88,
+            "end": 1.02
+          },
+          {
+            "duration": 0.28865979381443285,
+            "observedStress": 0,
+            "start": 1.14,
+            "end": 1.56
+          },
+          {
+            "duration": 0.061855670103092834,
+            "observedStress": null,
+            "start": 1.7,
+            "end": 1.78
+          },
+          {
+            "duration": 0.20618556701030932,
+            "observedStress": 0,
+            "start": 1.82,
+            "end": 2.14
+          }
+        ]
+      }
+    },
+    {
+      "order": 14,
+      "text": "The vet gives my puppy a vitamin every evening.",
+      "file": "14.wav",
+      "durationSec": 3.4,
+      "reference": {
+        "speechRate": 5.263157894736842,
+        "durationSec": 3.4,
+        "words": [
+          {
+            "duration": 0.045454545454545456,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.36
+          },
+          {
+            "duration": 0.12121212121212123,
+            "observedStress": null,
+            "start": 0.44,
+            "end": 0.68
+          },
+          {
+            "duration": 0.08333333333333333,
+            "observedStress": null,
+            "start": 0.76,
+            "end": 0.92
+          },
+          {
+            "duration": 0.06818181818181816,
+            "observedStress": null,
+            "start": 0.98,
+            "end": 1.02
+          },
+          {
+            "duration": 0.10606060606060608,
+            "observedStress": 1,
+            "start": 1.16,
+            "end": 1.38
+          },
+          {
+            "duration": 0.037878787878787915,
+            "observedStress": null,
+            "start": 1.44,
+            "end": 1.46
+          },
+          {
+            "duration": 0.2575757575757577,
+            "observedStress": 0,
+            "start": 1.54,
+            "end": 2.06
+          },
+          {
+            "duration": 0.12121212121212116,
+            "observedStress": 0,
+            "start": 2.22,
+            "end": 2.42
+          },
+          {
+            "duration": 0.1590909090909091,
+            "observedStress": 0,
+            "start": 2.54,
+            "end": 2.88
+          }
+        ]
+      }
+    },
+    {
+      "order": 15,
+      "text": "I put the black desk lamp back on the shelf.",
+      "file": "15.wav",
+      "durationSec": 2.825,
+      "reference": {
+        "speechRate": 4.761904761904762,
+        "durationSec": 2.825,
+        "words": [
+          {
+            "duration": 0.05769230769230769,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.34
+          },
+          {
+            "duration": 0.057692307692307716,
+            "observedStress": null,
+            "start": 0.44,
+            "end": 0.56
+          },
+          {
+            "duration": 0.048076923076923066,
+            "observedStress": null,
+            "start": 0.56,
+            "end": 0.6
+          },
+          {
+            "duration": 0.15384615384615383,
+            "observedStress": null,
+            "start": 0.66,
+            "end": 0.92
+          },
+          {
+            "duration": 0.14423076923076925,
+            "observedStress": null,
+            "start": 0.98,
+            "end": 1.24
+          },
+          {
+            "duration": 0.125,
+            "observedStress": null,
+            "start": 1.28,
+            "end": 1.48
+          },
+          {
+            "duration": 0.10576923076923075,
+            "observedStress": null,
+            "start": 1.54,
+            "end": 1.74
+          },
+          {
+            "duration": 0.03846153846153849,
+            "observedStress": null,
+            "start": 1.76,
+            "end": 1.84
+          },
+          {
+            "duration": 0.04807692307692301,
+            "observedStress": null,
+            "start": 1.84,
+            "end": 1.88
+          },
+          {
+            "duration": 0.22115384615384612,
+            "observedStress": null,
+            "start": 1.94,
+            "end": 2.32
+          }
+        ]
+      }
+    },
+    {
+      "order": 16,
+      "text": "The professor offered a fair and valuable perspective.",
+      "file": "16.wav",
+      "durationSec": 3.65,
+      "reference": {
+        "speechRate": 5.1020408163265305,
+        "durationSec": 3.65,
+        "words": [
+          {
+            "duration": 0.027397260273972608,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.34
+          },
+          {
+            "duration": 0.17808219178082194,
+            "observedStress": 2,
+            "start": 0.38,
+            "end": 0.76
+          },
+          {
+            "duration": 0.08219178082191785,
+            "observedStress": 0,
+            "start": 0.9,
+            "end": 1.14
+          },
+          {
+            "duration": 0.05479452054794518,
+            "observedStress": null,
+            "start": 1.14,
+            "end": 1.16
+          },
+          {
+            "duration": 0.19178082191780824,
+            "observedStress": null,
+            "start": 1.3,
+            "end": 1.4
+          },
+          {
+            "duration": 0.04109589041095887,
+            "observedStress": null,
+            "start": 1.86,
+            "end": 1.94
+          },
+          {
+            "duration": 0.17123287671232876,
+            "observedStress": 0,
+            "start": 1.98,
+            "end": 2.38
+          },
+          {
+            "duration": 0.25342465753424664,
+            "observedStress": 1,
+            "start": 2.48,
+            "end": 3.14
+          }
+        ]
+      }
+    },
+    {
+      "order": 17,
+      "text": "Her early work earned her the world's attention.",
+      "file": "17.wav",
+      "durationSec": 2.925,
+      "reference": {
+        "speechRate": 5,
+        "durationSec": 2.925,
+        "words": [
+          {
+            "duration": 0.04587155963302753,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.36
+          },
+          {
+            "duration": 0.20183486238532106,
+            "observedStress": 1,
+            "start": 0.4,
+            "end": 0.74
+          },
+          {
+            "duration": 0.2018348623853211,
+            "observedStress": null,
+            "start": 0.84,
+            "end": 1.1
+          },
+          {
+            "duration": 0.073394495412844,
+            "observedStress": null,
+            "start": 1.28,
+            "end": 1.42
+          },
+          {
+            "duration": 0.04587155963302756,
+            "observedStress": null,
+            "start": 1.44,
+            "end": 1.48
+          },
+          {
+            "duration": 0.04587155963302756,
+            "observedStress": null,
+            "start": 1.54,
+            "end": 1.58
+          },
+          {
+            "duration": 0.12844036697247696,
+            "observedStress": null,
+            "start": 1.64,
+            "end": 1.9
+          },
+          {
+            "duration": 0.25688073394495414,
+            "observedStress": 1,
+            "start": 1.92,
+            "end": 2.4
+          }
+        ]
+      }
+    },
+    {
+      "order": 18,
+      "text": "The rural library will reopen in February.",
+      "file": "18.wav",
+      "durationSec": 3.275,
+      "reference": {
+        "speechRate": 6,
+        "durationSec": 3.275,
+        "words": [
+          {
+            "duration": 0.04838709677419354,
+            "observedStress": null,
+            "start": 0.32,
+            "end": 0.36
+          },
+          {
+            "duration": 0.12096774193548385,
+            "observedStress": 0,
+            "start": 0.44,
+            "end": 0.64
+          },
+          {
+            "duration": 0.30645161290322576,
+            "observedStress": 0,
+            "start": 0.74,
+            "end": 1.18
+          },
+          {
+            "duration": 0.056451612903225847,
+            "observedStress": null,
+            "start": 1.5,
+            "end": 1.6
+          },
+          {
+            "duration": 0.2096774193548387,
+            "observedStress": 1,
+            "start": 1.64,
+            "end": 2.1
+          },
+          {
+            "duration": 0.056451612903225847,
+            "observedStress": null,
+            "start": 2.16,
+            "end": 2.24
+          },
+          {
+            "duration": 0.2016129032258064,
+            "observedStress": 0,
+            "start": 2.3,
+            "end": 2.72
+          }
+        ]
+      }
+    },
+    {
+      "order": 19,
+      "text": "Photography is different from taking a photograph.",
+      "file": "19.wav",
+      "durationSec": 3.475,
+      "reference": {
+        "speechRate": 5.10948905109489,
+        "durationSec": 3.475,
+        "words": [
+          {
+            "duration": 0.3529411764705882,
+            "observedStress": 1,
+            "start": 0.32,
+            "end": 0.94
+          },
+          {
+            "duration": 0.06617647058823527,
+            "observedStress": null,
+            "start": 1.28,
+            "end": 1.36
+          },
+          {
+            "duration": 0.13235294117647062,
+            "observedStress": 0,
+            "start": 1.46,
+            "end": 1.8
+          },
+          {
+            "duration": 0.05882352941176467,
+            "observedStress": null,
+            "start": 1.82,
+            "end": 1.94
+          },
+          {
+            "duration": 0.11764705882352951,
+            "observedStress": 0,
+            "start": 1.98,
+            "end": 2.28
+          },
+          {
+            "duration": 0.03676470588235281,
+            "observedStress": null,
+            "start": 2.3,
+            "end": 2.32
+          },
+          {
+            "duration": 0.23529411764705885,
+            "observedStress": 0,
+            "start": 2.4,
+            "end": 2.96
+          }
+        ]
+      }
+    },
+    {
+      "order": 20,
+      "text": "The old man walked slowly to the window and looked outside.",
+      "file": "20.wav",
+      "durationSec": 3.775,
+      "reference": {
+        "speechRate": 4.516129032258064,
+        "durationSec": 3.775,
+        "words": [
+          {
+            "duration": 0.05194805194805195,
+            "observedStress": null,
+            "start": 0.3,
+            "end": 0.36
+          },
+          {
+            "duration": 0.058441558441558426,
+            "observedStress": null,
+            "start": 0.46,
+            "end": 0.62
+          },
+          {
+            "duration": 0.0779220779220779,
+            "observedStress": null,
+            "start": 0.64,
+            "end": 0.82
+          },
+          {
+            "duration": 0.09090909090909087,
+            "observedStress": null,
+            "start": 0.88,
+            "end": 1.12
+          },
+          {
+            "duration": 0.13636363636363638,
+            "observedStress": 0,
+            "start": 1.16,
+            "end": 1.52
+          },
+          {
+            "duration": 0.032467532467532416,
+            "observedStress": null,
+            "start": 1.58,
+            "end": 1.66
+          },
+          {
+            "duration": 0.03246753246753249,
+            "observedStress": null,
+            "start": 1.68,
+            "end": 1.72
+          },
+          {
+            "duration": 0.20129870129870123,
+            "observedStress": 0,
+            "start": 1.78,
+            "end": 2.02
+          },
+          {
+            "duration": 0.04545454545454549,
+            "observedStress": null,
+            "start": 2.4,
+            "end": 2.5
+          },
+          {
+            "duration": 0.07142857142857148,
+            "observedStress": null,
+            "start": 2.54,
+            "end": 2.72
+          },
+          {
+            "duration": 0.2012987012987013,
+            "observedStress": 1,
+            "start": 2.76,
+            "end": 3.3
+          }
+        ]
+      }
+    }
+  ]
+}

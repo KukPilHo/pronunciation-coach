@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, Cloud, Cpu, Download, Trash2 } from 'lucide-react';
+import { CheckCircle2, Cloud, Cpu, Download, Trash2, Upload, UserPlus } from 'lucide-react';
 import { ModelBanner } from '../../components/ModelBanner';
-import { Button, Card, cx, Field, inputClass } from '../../components/ui';
-import { getSettings, resetAll, saveSettings } from '../../data/repo';
+import { Badge, Button, Card, cx, Field, inputClass } from '../../components/ui';
+import { createStaff, exportBackup, getSettings, importBackup, listStaff, resetAll, saveSettings } from '../../data/repo';
+import { downloadBlob, stamp } from '../../pilot/export';
 import { engineStatus, preloadLocalEngine } from '../../engine/client';
 import { useStore } from '../../lib/store';
 
@@ -114,6 +115,9 @@ export function Settings() {
         </Button>
       </Card>
 
+      <StaffCard />
+      <BackupCard />
+
       <Card className="p-5 space-y-3">
         <h3 className="font-bold text-slate-900">데모 데이터</h3>
         <p className="text-sm text-slate-600">데모 버전은 모든 원문, 음원, 녹음, 점수를 이 브라우저에만 저장합니다. 다른 기기와는 공유되지 않습니다.</p>
@@ -122,5 +126,157 @@ export function Settings() {
         </Button>
       </Card>
     </div>
+  );
+}
+
+const ROLE_LABEL: Record<string, string> = { admin: '관리자', teacher: '선생님', viewer: '열람' };
+
+/** Second teacher for the pilot (two raters) — 학원관리 invites staff by e-mail later. */
+function StaffCard() {
+  const staff = useLiveQuery(() => listStaff(), []) ?? [];
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <Card className="p-5 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold text-slate-900">선생님 계정</h3>
+        {!open && (
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            <UserPlus className="w-3.5 h-3.5" /> 선생님 추가
+          </Button>
+        )}
+      </div>
+      <p className="text-sm text-slate-600">시범 평가에서 두 선생님이 같은 녹음을 따로 채점하려면 선생님마다 계정이 필요합니다.</p>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {staff.map((s) => (
+          <li key={s.user_id} className="py-2 flex items-center gap-2">
+            <span className="font-semibold text-slate-800">{s.name}</span>
+            <span className="text-slate-500">{s.login}</span>
+            <Badge>{ROLE_LABEL[s.role] ?? s.role}</Badge>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="이름">
+              <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="박선생" />
+            </Field>
+            <Field label="아이디">
+              <input className={inputClass} value={login} onChange={(e) => setLogin(e.target.value)} placeholder="teacher2" autoComplete="off" />
+            </Field>
+            <Field label="비밀번호" hint="4자 이상">
+              <input className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+            </Field>
+          </div>
+          {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
+          <div className="flex gap-2">
+            <Button
+              onClick={async () => {
+                setError('');
+                try {
+                  await createStaff({ name, login, password });
+                  setOpen(false);
+                  setName('');
+                  setLogin('');
+                  setPassword('');
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : '만들지 못했습니다.');
+                }
+              }}
+            >
+              만들기
+            </Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              취소
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Demo only: carry data between computers (e.g. two laptops in the pilot). */
+function BackupCard() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <Card className="p-5 space-y-3">
+      <h3 className="font-bold text-slate-900">데이터 백업 · 다른 컴퓨터와 합치기</h3>
+      <p className="text-sm text-slate-600">
+        원문, 음원, 학생, 녹음, 점수, 시범 평가 채점을 파일 하나로 내려받습니다. 다른 컴퓨터에서 &lsquo;합치기&rsquo;로 가져오면 그 컴퓨터의 녹음과 채점이 더해집니다. Azure 키는 파일에 넣지 않습니다.
+      </p>
+      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
+        <p className="font-bold text-slate-700">컴퓨터 여러 대로 시범 평가할 때</p>
+        <p>1. 본 컴퓨터에서 학생·과제를 만든 뒤 백업 내려받기</p>
+        <p>2. 다른 컴퓨터에서 그 파일을 &lsquo;덮어쓰기&rsquo;로 가져오기 (같은 학생 계정을 쓰게 됨)</p>
+        <p>3. 녹음이 끝나면 각 컴퓨터에서 백업 내려받기 → 본 컴퓨터에서 &lsquo;합치기&rsquo;로 가져오기</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={!!busy}
+          onClick={async () => {
+            setBusy('export');
+            setError('');
+            setMessage('');
+            try {
+              downloadBlob(await exportBackup(), `발음코치_백업_${stamp()}.json`);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : '내려받지 못했습니다.');
+            } finally {
+              setBusy('');
+            }
+          }}
+        >
+          <Download className="w-4 h-4" /> {busy === 'export' ? '만드는 중…' : '백업 내려받기'}
+        </Button>
+        <span className="mx-1 h-6 border-l border-slate-200" />
+        <select className={cx(inputClass, 'w-auto')} value={mode} onChange={(e) => setMode(e.target.value as 'merge' | 'replace')}>
+          <option value="merge">합치기 (지금 데이터 유지)</option>
+          <option value="replace">덮어쓰기 (지금 데이터 지움)</option>
+        </select>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            if (mode === 'replace' && !confirm('이 컴퓨터의 원문·학생·녹음·점수를 모두 지우고 파일 내용으로 바꿉니다. 계속할까요?')) return;
+            setBusy('import');
+            setError('');
+            setMessage('');
+            try {
+              const r = await importBackup(f, mode);
+              if (mode === 'replace') {
+                alert(`가져왔습니다 (${r.rows}개 항목). 다시 로그인해 주세요.`);
+                location.reload();
+                return;
+              }
+              setMessage(`가져왔습니다: ${r.rows}개 항목${r.skipped ? ` · 겹쳐서 건너뛴 항목 ${r.skipped}개 (따로 만든 같은 아이디 등)` : ''}`);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : '가져오지 못했습니다.');
+            } finally {
+              setBusy('');
+            }
+          }}
+        />
+        <Button variant="secondary" disabled={!!busy} onClick={() => fileRef.current?.click()}>
+          <Upload className="w-4 h-4" /> {busy === 'import' ? '가져오는 중…' : '백업 가져오기'}
+        </Button>
+      </div>
+      {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
+      {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
+    </Card>
   );
 }

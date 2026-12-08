@@ -250,6 +250,33 @@ export interface PronDispute {
   resolved_by: string | null;
 }
 
+/** What a teacher heard wrong in a word (optional detail of a pilot rating). */
+export type RatingWordKind = 'sound' | 'extra' | 'missing' | 'stress';
+
+/**
+ * Pilot evaluation: one teacher's blind judgment of one recording, made
+ * without seeing the engine result. Only compared with the engine; it never
+ * changes scores (that is pron_judgments).
+ */
+export interface PronRating {
+  id: string;
+  academy_id: string;
+  log_id: string;
+  /** profiles.id of the teacher who listened. */
+  rater_id: string;
+  /** 1–5: how easily a listener understands (5 = very easily). null when unusable. */
+  intelligibility: number | null;
+  /** Words (engine word order) the teacher heard as wrong. */
+  word_marks: { word_index: number; kind: RatingWordKind | null }[];
+  /** The recording cannot be judged (silent, noisy, another sentence). */
+  unusable: boolean;
+  note: string;
+  /** Time spent on this recording, for planning rating effort. */
+  seconds: number | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface PronSettings {
   academy_id: string;
   engine: EngineId;

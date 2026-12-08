@@ -11,6 +11,7 @@ import type {
   PronComment,
   PronDispute,
   PronJudgment,
+  PronRating,
   PronSentence,
   PronText,
   Profile,
@@ -58,6 +59,7 @@ class LocalDB extends Dexie {
   pron_comments!: Table<PronComment, string>;
   pron_judgments!: Table<PronJudgment, string>;
   pron_disputes!: Table<PronDispute, string>;
+  pron_ratings!: Table<PronRating, string>;
   demo_auth_users!: Table<DemoAuthUser, string>;
   storage_objects!: Table<StorageObject, string>;
   demo_settings!: Table<{ key: string; value: unknown }, string>;
@@ -90,6 +92,10 @@ class LocalDB extends Dexie {
     this.version(2).stores({
       pron_judgments: 'id, log_id, &[log_id+word_index]',
       pron_disputes: 'id, log_id, status',
+    });
+    // v0.4: pilot evaluation (teachers' blind ratings)
+    this.version(3).stores({
+      pron_ratings: 'id, log_id, rater_id, &[log_id+rater_id]',
     });
   }
 }

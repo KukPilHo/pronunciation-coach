@@ -20,6 +20,8 @@ import {
   type PronComment,
   type PronDispute,
   type PronJudgment,
+  type PronRating,
+  type RatingWordKind,
   type PronSentence,
   type PronText,
   type Session,
@@ -182,13 +184,14 @@ export async function deleteStudent(id: string) {
   const tables = [
     db.students, db.class_members, db.student_accounts, db.demo_auth_users, db.speaking_logs,
     db.speaking_assessments, db.pron_attempts, db.pron_comments, db.pron_assignment_students, db.storage_objects,
-    db.pron_judgments, db.pron_disputes,
+    db.pron_judgments, db.pron_disputes, db.pron_ratings,
   ];
   await db.transaction('rw', tables, async () => {
     const logs = await db.speaking_logs.where('student_id').equals(id).toArray();
     await db.storage_objects.bulkDelete(logs.map((l) => l.audio_path).filter((p): p is string => !!p));
     await db.speaking_assessments.where('log_id').anyOf(logs.map((l) => l.id)).delete();
     await db.pron_judgments.where('log_id').anyOf(logs.map((l) => l.id)).delete();
+    await db.pron_ratings.where('log_id').anyOf(logs.map((l) => l.id)).delete();
     await db.pron_disputes.filter((d) => d.student_id === id).delete();
     await db.speaking_logs.where('student_id').equals(id).delete();
     await db.pron_attempts.where('student_id').equals(id).delete();
@@ -262,6 +265,7 @@ async function deleteAssignmentData(assignment_id: string) {
   await db.speaking_assessments.where('log_id').anyOf(logIds).delete();
   await db.pron_judgments.where('log_id').anyOf(logIds).delete();
   await db.pron_disputes.where('log_id').anyOf(logIds).delete();
+  await db.pron_ratings.where('log_id').anyOf(logIds).delete();
   await db.speaking_logs.bulkDelete(logIds);
   await db.pron_attempts.where('assignment_id').equals(assignment_id).delete();
   await db.pron_comments.filter((c) => c.assignment_id === assignment_id).delete();
@@ -272,7 +276,7 @@ async function deleteAssignmentData(assignment_id: string) {
 const ALL_PRON_TABLES = () => [
   db.pron_texts, db.pron_sentences, db.pron_audio_assets, db.pron_assignments, db.pron_assignment_students,
   db.pron_attempts, db.pron_comments, db.speaking_logs, db.speaking_assessments, db.storage_objects,
-  db.pron_judgments, db.pron_disputes,
+  db.pron_judgments, db.pron_disputes, db.pron_ratings,
 ];
 
 export async function deleteText(id: string) {
@@ -696,6 +700,184 @@ export async function getSettings(): Promise<AppSettings> {
 }
 export async function saveSettings(patch: Partial<AppSettings>) {
   await db.demo_settings.put({ key: 'app', value: { ...(await getSettings()), ...patch } });
+}
+
+// ───────────── staff accounts (학원관리 POST /staff/invite; demo: created directly)
+export interface StaffMember {
+  user_id: string;
+  name: string;
+  login: string;
+  role: string;
+}
+
+export async function listStaff(): Promise<StaffMember[]> {
+  const { academy_id } = who();
+  const members = (await db.academy_memberships.toArray()).filter((m) => m.academy_id === academy_id && m.role !== 'pending');
+  const [profiles, users] = await Promise.all([db.profiles.bulkGet(members.map((m) => m.user_id)), db.demo_auth_users.bulkGet(members.map((m) => m.user_id))]);
+  return members
+    .map((m, i) => ({ user_id: m.user_id, name: profiles[i]?.name ?? '(이름 없음)', login: users[i]?.login ?? '', role: m.role }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+
+export async function createStaff(input: { name: string; login: string; password: string }) {
+  const { academy_id } = who();
+  const login = input.login.trim().toLowerCase();
+  if (!input.name.trim()) throw new Error('이름을 입력해 주세요.');
+  if (!LOGIN_RE.test(login)) throw new Error('아이디는 영문 소문자·숫자·점·밑줄·하이픈 3~32자로 만들어 주세요.');
+  if (input.password.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
+  if (await db.demo_auth_users.where('login').equals(login).first()) throw new Error('이미 사용 중인 아이디입니다.');
+  const id = uid();
+  const t = now();
+  await db.transaction('rw', db.demo_auth_users, db.profiles, db.academy_memberships, async () => {
+    await db.demo_auth_users.add({ id, login, password: input.password, kind: 'staff' });
+    await db.profiles.add({ id, name: input.name.trim(), phone: null, created_at: t, updated_at: t });
+    await db.academy_memberships.add({ academy_id, user_id: id, role: 'teacher', is_owner: false, created_at: t, updated_at: t });
+  });
+}
+
+// ───────────── pilot evaluation (/pron/ratings): teachers' blind ratings, compared with the engine
+/** Every recording in the academy (pilot analysis looks across assignments). */
+export async function listAcademyAttempts(): Promise<Attempt[]> {
+  const { academy_id } = who();
+  return joinAttempts((await db.pron_attempts.toArray()).filter((a) => a.academy_id === academy_id));
+}
+
+export async function listSentencesByIds(ids: string[]): Promise<Map<string, PronSentence>> {
+  const rows = await db.pron_sentences.bulkGet([...new Set(ids)]);
+  return new Map(rows.filter((s): s is PronSentence => !!s).map((s) => [s.id, s]));
+}
+
+export async function listRatings(): Promise<PronRating[]> {
+  const { academy_id } = who();
+  return (await db.pron_ratings.toArray()).filter((r) => r.academy_id === academy_id);
+}
+
+export const currentUserId = () => who().user_id;
+
+/** PUT /pron/attempts/{log_id}/ratings/me — one rating per teacher per recording. */
+export async function saveRating(input: {
+  log_id: string;
+  intelligibility: number | null;
+  word_marks: { word_index: number; kind: RatingWordKind | null }[];
+  unusable: boolean;
+  note: string;
+  seconds: number | null;
+}) {
+  const { academy_id, user_id } = who();
+  if (!input.unusable && (input.intelligibility === null || input.intelligibility < 1 || input.intelligibility > 5)) {
+    throw new Error('알아듣기 쉬운 정도(1~5)를 골라 주세요.');
+  }
+  const t = now();
+  await db.transaction('rw', db.pron_ratings, async () => {
+    const existing = await db.pron_ratings.where('[log_id+rater_id]').equals([input.log_id, user_id]).first();
+    const row: PronRating = {
+      id: existing?.id ?? uid(),
+      academy_id,
+      log_id: input.log_id,
+      rater_id: user_id,
+      intelligibility: input.unusable ? null : input.intelligibility,
+      word_marks: input.unusable ? [] : [...input.word_marks].sort((a, b) => a.word_index - b.word_index),
+      unusable: input.unusable,
+      note: input.note.trim(),
+      seconds: existing?.seconds != null && input.seconds != null ? existing.seconds + input.seconds : (input.seconds ?? existing?.seconds ?? null),
+      created_at: existing?.created_at ?? t,
+      updated_at: t,
+    };
+    await db.pron_ratings.put(row);
+  });
+}
+
+export async function deleteMyRating(log_id: string) {
+  const { user_id } = who();
+  await db.pron_ratings.where('[log_id+rater_id]').equals([log_id, user_id]).delete();
+}
+
+// ───────────── backup (demo only: move data between computers as one file)
+const BACKUP_FORMAT = 'pronunciation-coach-backup';
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+async function dataUrlToBlob(url: string): Promise<Blob> {
+  return (await fetch(url)).blob();
+}
+
+/** Every table of this browser as one JSON file (audio included, Azure key left out). */
+export async function exportBackup(): Promise<Blob> {
+  const tables: Record<string, unknown[]> = {};
+  for (const table of db.tables) {
+    const rows = await table.toArray();
+    if (table.name === 'storage_objects') {
+      tables[table.name] = await Promise.all(
+        (rows as { path: string; blob: Blob; content_type: string; created_at: string }[]).map(async (o) => ({ ...o, blob: await blobToDataUrl(o.blob) })),
+      );
+    } else if (table.name === 'demo_settings') {
+      tables[table.name] = (rows as { key: string; value: unknown }[]).map((r) =>
+        r.key === 'app' && r.value && typeof r.value === 'object' ? { ...r, value: { ...(r.value as object), azure_key: '' } } : r,
+      );
+    } else {
+      tables[table.name] = rows;
+    }
+  }
+  const json = JSON.stringify({ format: BACKUP_FORMAT, version: 1, db_version: db.verno, exported_at: now(), tables });
+  return new Blob([json], { type: 'application/json' });
+}
+
+/**
+ * replace: this browser's data becomes a copy of the file (its own settings stay).
+ * merge: rows from the file are added; rows with the same id are overwritten.
+ * Rows that clash with a different row (e.g. the same login on two separately
+ * set-up computers) are skipped and counted.
+ */
+export async function importBackup(file: File, mode: 'merge' | 'replace'): Promise<{ rows: number; skipped: number }> {
+  let data: { format?: string; tables?: Record<string, unknown[]> };
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error('백업 파일을 읽지 못했습니다. 이 앱에서 내려받은 .json 파일인지 확인해 주세요.');
+  }
+  if (data.format !== BACKUP_FORMAT || !data.tables) throw new Error('발음 코치 백업 파일이 아닙니다.');
+  const incoming = data.tables;
+  // Blobs are decoded before the transaction (IndexedDB transactions cannot wait on fetch).
+  const prepared = new Map<string, unknown[]>();
+  for (const table of db.tables) {
+    const rows = incoming[table.name];
+    if (!Array.isArray(rows)) continue;
+    if (table.name === 'storage_objects') {
+      prepared.set(
+        table.name,
+        await Promise.all((rows as { blob: string }[]).map(async (o) => ({ ...o, blob: await dataUrlToBlob(o.blob) }))),
+      );
+    } else if (table.name === 'demo_settings') {
+      continue; // engine/voice/Azure choices stay per computer
+    } else {
+      prepared.set(table.name, rows);
+    }
+  }
+  let count = 0;
+  let skipped = 0;
+  await db.transaction('rw', db.tables, async () => {
+    if (mode === 'replace') for (const table of db.tables) if (table.name !== 'demo_settings') await table.clear();
+    for (const table of db.tables) {
+      const rows = prepared.get(table.name);
+      if (!rows?.length) continue;
+      try {
+        await table.bulkPut(rows);
+        count += rows.length;
+      } catch (e) {
+        // Dexie still writes the other rows; only the clashing ones fail.
+        const failures = (e as { failures?: unknown[] }).failures?.length ?? rows.length;
+        skipped += failures;
+        count += rows.length - failures;
+      }
+    }
+  });
+  return { rows: count, skipped };
 }
 
 export async function resetAll() {
